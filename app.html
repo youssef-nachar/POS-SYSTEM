@@ -1,0 +1,1387 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' https://www.gstatic.com/firebasejs/10.8.0/; connect-src 'self' https://www.gstatic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebaseinstallations.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; upgrade-insecure-requests">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#14213d">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>ShopPOS</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #fff;
+      --ink: #0f172a;
+      --mut: #64748b;
+      --pri: #2563eb;
+      --pri2: #1d4ed8;
+      --cy: #06b6d4;
+      --dk: #14213d;
+      --grn: #16a34a;
+      --red: #dc2626;
+      --line: #e2e8f0;
+      --r: 14px;
+      --sh: 0 1px 2px #0f172a0d, 0 8px 24px -12px #0f172a26
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 14px/1.5 Inter, system-ui, "Segoe UI", Tahoma, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+      margin: 0 0 10px;
+      letter-spacing: -.01em
+    }
+
+    h3 {
+      font-size: 16px
+    }
+
+    a {
+      color: var(--pri);
+      text-decoration: none
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit
+    }
+
+    button {
+      cursor: pointer;
+      border: 0;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-weight: 600;
+      transition: .15s;
+      white-space: nowrap
+    }
+
+    button:hover:not(:disabled) {
+      filter: brightness(.95);
+      transform: translateY(-1px)
+    }
+
+    button:active:not(:disabled) {
+      transform: none
+    }
+
+    button:disabled {
+      opacity: .45;
+      cursor: not-allowed
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+      outline: 0;
+      transition: .15s
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--pri);
+      box-shadow: 0 0 0 3px #2563eb22
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--mut);
+      margin: 12px 0 5px
+    }
+
+    .hidden {
+      display: none !important
+    }
+
+    .mut {
+      color: var(--mut)
+    }
+
+    .pri {
+      background: var(--pri);
+      color: #fff
+    }
+
+    .grn {
+      background: var(--grn);
+      color: #fff
+    }
+
+    .red {
+      background: #fee2e2;
+      color: var(--red)
+    }
+
+    .lt {
+      background: #eef2f7;
+      color: var(--dk)
+    }
+
+    .full {
+      width: 100%;
+      margin-top: 10px;
+      padding: 11px
+    }
+
+    /* auth */
+    #auth {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: radial-gradient(900px 500px at 15% 10%, #06b6d433, transparent), radial-gradient(800px 500px at 90% 90%, #2563eb33, transparent), linear-gradient(160deg, #14213d, #1e3a8a)
+    }
+
+    .box {
+      width: min(400px, 100%);
+      background: #fff;
+      padding: 30px;
+      border-radius: 20px;
+      box-shadow: 0 30px 60px -20px #0008
+    }
+
+    .box h2 {
+      font-size: 24px
+    }
+
+    /* top bar */
+    .bar {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: var(--dk);
+      color: #fff;
+      padding: 10px 20px;
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      box-shadow: 0 4px 18px #0f172a33
+    }
+
+    .bar>b {
+      font-size: 17px
+    }
+
+    .nav {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      background: #ffffff12;
+      padding: 4px;
+      border-radius: 12px
+    }
+
+    .nav button {
+      background: 0;
+      color: #cbd5e1;
+      font-size: 13px;
+      padding: 7px 12px
+    }
+
+    .nav button:hover {
+      background: #ffffff1a !important;
+      transform: none
+    }
+
+    .nav button.on {
+      background: var(--pri);
+      color: #fff
+    }
+
+    .bar .lt {
+      background: #ffffff1a;
+      color: #fff
+    }
+
+    #uEmail {
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-inline-end: 8px
+    }
+
+    /* layout */
+    .page {
+      padding: 22px;
+      max-width: 1280px;
+      margin: 0 auto
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+      padding: 18px;
+      margin-bottom: 18px;
+      box-shadow: var(--sh)
+    }
+
+    .lay {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 350px;
+      gap: 18px;
+      align-items: start
+    }
+
+    .lay aside {
+      position: sticky;
+      top: 78px
+    }
+
+    @media(max-width:900px) {
+      .lay {
+        grid-template-columns: 1fr
+      }
+
+      .lay aside {
+        position: static
+      }
+
+      .page {
+        padding: 14px
+      }
+    }
+
+    /* products */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 12px
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px 12px;
+      text-align: center;
+      background: #fff;
+      transition: .15s
+    }
+
+    .card:hover {
+      border-color: #93c5fd;
+      box-shadow: 0 10px 24px -14px #2563eb66;
+      transform: translateY(-2px)
+    }
+
+    .card .em {
+      font-size: 36px;
+      line-height: 1.2
+    }
+
+    .card b {
+      display: block;
+      margin: 4px 0 2px
+    }
+
+    .card .full {
+      margin-top: 8px;
+      padding: 8px
+    }
+
+    .cats {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 12px
+    }
+
+    .cats button {
+      background: #eef2f7;
+      color: var(--dk);
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 13px
+    }
+
+    .cats .on {
+      background: var(--dk);
+      color: #fff
+    }
+
+    /* stats */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px
+    }
+
+    .stat {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+      padding: 16px;
+      box-shadow: var(--sh);
+      border-top: 3px solid var(--cy)
+    }
+
+    .stat small {
+      color: var(--mut);
+      font-weight: 600
+    }
+
+    .stat b {
+      display: block;
+      font-size: 23px;
+      margin-top: 6px;
+      letter-spacing: -.02em
+    }
+
+    /* forms */
+    .fg {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      align-items: end
+    }
+
+    .fg label {
+      margin-top: 0
+    }
+
+    /* tables */
+    .tw {
+      overflow: auto
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 580px
+    }
+
+    th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--mut);
+      background: #f8fafc;
+      text-align: start;
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap
+    }
+
+    td {
+      padding: 11px 12px;
+      border-bottom: 1px solid #eef2f7;
+      vertical-align: middle;
+      text-align: start
+    }
+
+    tbody tr:hover {
+      background: #f8fafc
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0
+    }
+
+    /* cart */
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0
+    }
+
+    .tot {
+      font-size: 21px;
+      font-weight: 800;
+      border-top: 1px dashed var(--line);
+      margin-top: 6px;
+      padding-top: 12px;
+      color: var(--pri)
+    }
+
+    #cart {
+      max-height: 42vh;
+      overflow: auto;
+      margin-bottom: 6px
+    }
+
+    #cart .row {
+      border-bottom: 1px solid #eef2f7
+    }
+
+    .q {
+      display: flex;
+      gap: 8px;
+      align-items: center
+    }
+
+    .q button {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: 8px;
+      background: #eef2f7;
+      font-size: 16px;
+      line-height: 1
+    }
+
+    .badge {
+      display: inline-block;
+      background: #dbeafe;
+      color: #1e40af;
+      border-radius: 20px;
+      padding: 3px 10px;
+      font-size: 11px;
+      font-weight: 700
+    }
+
+    .err {
+      color: var(--red);
+      font-size: 13px;
+      min-height: 18px;
+      margin-top: 6px
+    }
+
+    /* modal & toast */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: #0f172a99;
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 20
+    }
+
+    .modal.open {
+      display: flex
+    }
+
+    .mc {
+      background: #fff;
+      border-radius: 18px;
+      padding: 24px;
+      width: min(520px, 100%);
+      max-height: 90vh;
+      overflow: auto;
+      box-shadow: 0 30px 60px -20px #0008
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      inset-inline-start: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 12px;
+      display: none;
+      z-index: 99;
+      box-shadow: var(--sh);
+      max-width: 90vw
+    }
+
+    #cust h1 {
+      font-size: 26px;
+      margin: 6px 0 16px
+    }
+
+    @media(max-width:600px) {
+      .bar {
+        padding: 10px 12px
+      }
+
+      .nav {
+        width: 100%;
+        overflow: auto;
+        flex-wrap: nowrap
+      }
+
+      .stat b {
+        font-size: 19px
+      }
+    }
+
+    @media print {
+
+      .bar,
+      .nav,
+      .fg,
+      button {
+        display: none !important
+      }
+
+      body {
+        background: #fff
+      }
+
+      .panel {
+        box-shadow: none
+      }
+    }
+
+    input[type=checkbox] {
+      width: auto;
+      accent-color: var(--pri)
+    }
+
+    .boxes {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 8px
+    }
+
+    .chk {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin: 0;
+      padding: 9px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer
+    }
+
+    .chk:hover {
+      border-color: #93c5fd;
+      background: #f8fbff
+    }
+
+    #auth {
+      display: block;
+      padding: 0;
+      min-height: 100vh;
+      background: #f8fafc
+    }
+
+    .lg {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      min-height: 100vh
+    }
+
+    .lg-art {
+      position: relative;
+      overflow: hidden;
+      color: #fff;
+      padding: 48px 56px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: linear-gradient(150deg, #0b1530, #14213d 45%, #1d4ed8)
+    }
+
+    .lg-brand {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -.02em;
+      z-index: 1
+    }
+
+    .lg-art>div,
+    .lg-art small {
+      position: relative;
+      z-index: 1
+    }
+
+    .lg-art h1 {
+      font-size: clamp(32px, 3.6vw, 50px);
+      line-height: 1.1;
+      margin: 0 0 16px
+    }
+
+    .lg-art h1 em {
+      font-style: normal;
+      background: linear-gradient(90deg, #67e8f9, #93c5fd);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent
+    }
+
+    .lg-art p {
+      color: #cbd5e1;
+      font-size: 16px;
+      max-width: 440px
+    }
+
+    .lg-art ul {
+      list-style: none;
+      padding: 0;
+      margin: 26px 0 0;
+      display: grid;
+      gap: 12px
+    }
+
+    .lg-art li {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      color: #e2e8f0
+    }
+
+    .lg-art li i {
+      font-style: normal;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: #ffffff1a;
+      display: grid;
+      place-items: center;
+      backdrop-filter: blur(4px)
+    }
+
+    .lg-art small {
+      color: #94a3b8
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(60px);
+      opacity: .55;
+      animation: fl 9s ease-in-out infinite
+    }
+
+    .o1 {
+      width: 320px;
+      height: 320px;
+      background: #06b6d4;
+      top: -90px;
+      right: -80px
+    }
+
+    .o2 {
+      width: 280px;
+      height: 280px;
+      background: #2563eb;
+      bottom: -80px;
+      left: -60px;
+      animation-delay: -4s
+    }
+
+    @keyframes fl {
+      50% {
+        transform: translate(24px, 30px) scale(1.08)
+      }
+    }
+
+    .lg-side {
+      display: grid;
+      place-items: center;
+      padding: 28px
+    }
+
+    .lg-card {
+      width: min(410px, 100%)
+    }
+
+    .lg-logo {
+      width: 54px;
+      height: 54px;
+      border-radius: 16px;
+      display: grid;
+      place-items: center;
+      font-size: 26px;
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      box-shadow: 0 12px 24px -8px #2563eb88;
+      margin-bottom: 18px
+    }
+
+    .lg-card h2 {
+      font-size: 28px;
+      margin: 0 0 4px
+    }
+
+    .ic {
+      position: relative
+    }
+
+    .ic i {
+      position: absolute;
+      inset-inline-start: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-style: normal;
+      opacity: .7
+    }
+
+    .ic input {
+      padding-inline-start: 40px;
+      padding-block: 12px
+    }
+
+    .eye {
+      position: absolute;
+      inset-inline-end: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: 0;
+      padding: 6px 9px;
+      color: var(--mut)
+    }
+
+    .lg-btn {
+      padding: 13px;
+      font-size: 15px;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      box-shadow: 0 10px 22px -10px #2563ebaa
+    }
+
+    .lg-alt {
+      text-align: center;
+      margin: 14px 0 0
+    }
+
+    .lg-alt a {
+      font-weight: 600
+    }
+
+    .lg-sec {
+      margin-top: 22px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      text-align: center;
+      font-size: 12px;
+      color: var(--mut)
+    }
+
+    @media(max-width:860px) {
+      .lg {
+        grid-template-columns: 1fr
+      }
+
+      .lg-art {
+        display: none
+      }
+
+      .lg-side {
+        min-height: 100vh;
+        background: linear-gradient(180deg, #eef4ff, #f8fafc)
+      }
+    }
+
+    .hello {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px
+    }
+
+    .hello h2 {
+      font-size: 24px;
+      margin: 0
+    }
+
+    .hello p {
+      margin: 2px 0 0
+    }
+
+    .two {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 18px
+    }
+
+    @media(max-width:900px) {
+      .two {
+        grid-template-columns: 1fr
+      }
+    }
+
+    .bar2 {
+      margin: 10px 0
+    }
+
+    .bar2 .row {
+      padding: 0 0 4px
+    }
+
+    .trk {
+      height: 8px;
+      background: #e8edf5;
+      border-radius: 8px;
+      overflow: hidden
+    }
+
+    .trk i {
+      display: block;
+      height: 100%;
+      background: linear-gradient(90deg, #06b6d4, #2563eb);
+      border-radius: 8px
+    }
+
+    .row2 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px
+    }
+
+    .row2 button {
+      padding: 9px 6px;
+      font-size: 13px
+    }
+
+    [data-theme=dark] {
+      --bg: #0b1220;
+      --card: #111a2e;
+      --ink: #e5e9f2;
+      --mut: #8b97ad;
+      --line: #22304a;
+      --sh: 0 1px 2px #0007
+    }
+
+    [data-theme=dark] .bar {
+      background: #0a1022
+    }
+
+    [data-theme=dark] .nav {
+      background: #ffffff0f
+    }
+
+    [data-theme=dark] input,
+    [data-theme=dark] select,
+    [data-theme=dark] textarea,
+    [data-theme=dark] .stat,
+    [data-theme=dark] .card {
+      background: #0f1930;
+      color: var(--ink)
+    }
+
+    [data-theme=dark] .lt,
+    [data-theme=dark] .cats button,
+    [data-theme=dark] .q button {
+      background: #1c2a44;
+      color: var(--ink)
+    }
+
+    [data-theme=dark] .cats .on {
+      background: var(--pri);
+      color: #fff
+    }
+
+    [data-theme=dark] .red {
+      background: #3b1219
+    }
+
+    [data-theme=dark] th {
+      background: #0f1930
+    }
+
+    [data-theme=dark] td {
+      border-color: #1c2a44
+    }
+
+    [data-theme=dark] tbody tr:hover {
+      background: #0f1930
+    }
+
+    [data-theme=dark] .trk {
+      background: #1c2a44
+    }
+
+    [data-theme=dark] .chk:hover {
+      background: #0f1930
+    }
+
+    [data-theme=dark] .bar .lt {
+      background: #ffffff1a
+    }
+
+    [data-theme=dark] .mc {
+      background: #fff;
+      color: #0f172a;
+      --ink: #0f172a;
+      --mut: #64748b;
+      --line: #e2e8f0
+    }
+
+    [data-theme=dark] .mc input,
+    [data-theme=dark] .mc select {
+      background: #fff;
+      color: #0f172a
+    }
+
+    [data-theme=dark] .mc .lt,
+    [data-theme=dark] .mc .q button {
+      background: #eef2f7;
+      color: #14213d
+    }
+
+    [data-theme=dark] #auth,
+    [data-theme=dark] .lg-side {
+      background: #0b1220 !important
+    }
+
+    .lang {
+      position: fixed;
+      bottom: 18px;
+      inset-inline-end: 18px;
+      z-index: 30;
+      background: #fff;
+      color: #14213d;
+      border: 1px solid var(--line);
+      box-shadow: var(--sh);
+      border-radius: 20px;
+      padding: 8px 14px;
+      font-size: 13px
+    }
+
+    [data-theme=dark] .lang {
+      background: #1c2a44;
+      color: #e5e9f2
+    }
+
+    html[dir=rtl] body {
+      font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif
+    }
+
+    [dir=rtl] input[type=email],
+    [dir=rtl] input[type=password],
+    [dir=rtl] input[type=number] {
+      direction: ltr;
+      text-align: right
+    }
+
+    [class^=bb-] {
+      padding: 10px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center
+    }
+
+    .bb-info {
+      background: #dbeafe;
+      color: #1e3a8a
+    }
+
+    .bb-warn {
+      background: #fef3c7;
+      color: #92400e
+    }
+
+    .bb-bad {
+      background: #fee2e2;
+      color: #991b1b
+    }
+
+    [class^=bb-] a {
+      padding: 6px 12px;
+      border-radius: 9px;
+      background: #fff;
+      color: #14213d
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Login / Sign up -->
+  <section id="auth" class="hidden">
+    <div class="lg">
+      <aside class="lg-art">
+        <div class="lg-brand"><span>🛍️</span> ShopPOS</div>
+        <div>
+          <h1>Run your shop<br><em>smarter &amp; safer.</em></h1>
+          <p>Sales, stock, expenses and your whole team in one private place.</p>
+          <ul>
+            <li><i>⚡</i> Fast point of sale with live stock</li>
+            <li><i>👥</i> Staff accounts with custom permissions</li>
+            <li><i>🧾</i> Professional invoices and reports</li>
+            <li><i>🔒</i> Your data is isolated and protected</li>
+          </ul>
+        </div>
+        <small>© ShopPOS · All rights reserved</small><span class="orb o1"></span><span class="orb o2"></span>
+      </aside>
+      <main class="lg-side">
+        <form id="authForm" class="lg-card">
+          <div class="lg-logo">🛍️</div>
+          <h2 id="authTitle">Welcome back</h2>
+          <p class="mut" id="authSub">Sign in to continue to your dashboard.</p>
+          <div id="nameWrap" class="hidden"><label>Shop name</label>
+            <div class="ic"><i>🏪</i><input id="shopName" maxlength="60" placeholder="e.g. Green Market"></div>
+          </div>
+          <label>Email address</label>
+          <div class="ic"><i>✉️</i><input id="email" type="email" required autocomplete="username"
+              placeholder="you@example.com"></div>
+          <label>Password</label>
+          <div class="ic"><i>🔑</i><input id="pass" type="password" minlength="6" required
+              autocomplete="current-password" placeholder="••••••••"><button type="button" class="eye" id="pwTog"
+              aria-label="Show password">👁</button></div>
+          <button class="pri full lg-btn" id="authBtn">Sign in</button>
+          <div class="err" id="authErr"></div>
+          <p class="lg-alt" id="authAlt"><a href="#" id="authToggle">Create a new shop account</a></p>
+          <div class="lg-sec">🔒 Encrypted connection · Private to your shop</div>
+        </form>
+      </main>
+    </div>
+  </section>
+
+  <!-- Customer menu (opened with ?shop=ID) -->
+  <section id="cust" class="hidden page" style="max-width:700px;margin:auto">
+    <h1 id="cName"></h1>
+    <p id="cInfo" class="mut"></p>
+    <div class="panel">
+      <div class="grid" id="cGrid"></div>
+    </div>
+    <div class="panel">
+      <h3>Your order</h3>
+      <div id="cCart" class="mut">Nothing selected.</div>
+      <div class="fg" style="margin-top:10px">
+        <div><label>Your name / table</label><input id="cWho" maxlength="60"></div>
+        <div><label>Notes</label><input id="cNote" maxlength="200"></div>
+      </div>
+      <button class="grn full" id="cSend">Send order</button>
+    </div>
+  </section>
+
+  <!-- Owner app -->
+  <div id="app" class="hidden">
+    <header class="bar"><b id="topName"></b>
+      <nav class="nav"><button data-p="home">🏠 Home</button><button data-p="pos" class="on">🛒 Sale</button><button
+          data-p="products">📦 Products</button><button data-p="orders">📊 Sales</button><button data-p="expenses">💸
+          Expenses</button><button data-p="customers">👤 Customers</button><button data-p="requests">🔔 Orders <span
+            id="reqN"></span></button><button data-p="settings">⚙️ Settings</button></nav>
+      <span><span id="uEmail" style="font-size:12px"></span> <button class="lt" id="themeBtn"
+          title="Dark / light mode">🌙</button> <button class="lt" id="logout">Sign out</button></span>
+    </header>
+    <div id="billBar" class="hidden"></div>
+
+    <section id="p-home" class="page hidden">
+      <div id="homeBody"></div>
+    </section>
+    <section id="p-pos" class="page">
+      <div class="lay">
+        <div class="panel">
+          <div id="cats" class="cats"></div><input id="search" placeholder="Search or scan barcode…  (F2)"
+            style="margin-bottom:12px">
+          <div id="pGrid" class="grid"></div>
+        </div>
+        <aside class="panel">
+          <h3>Current sale</h3>
+          <div id="cart"></div>
+          <div class="row"><span>Subtotal</span><b id="sub"></b></div>
+          <div class="row"><span>Discount</span><b id="dis"></b></div>
+          <div class="row tot"><span>Total</span><span id="gt"></span></div>
+          <div class="mut" id="gt2"></div>
+          <div class="row2"><button class="lt" id="discBtn">🏷 Discount</button><button class="lt" id="holdBtn">⏸
+              Hold</button><button class="lt" id="heldBtn">📋 Held <span id="heldN"></span></button></div><button
+            class="pri full" id="checkBtn">Checkout</button>
+        </aside>
+      </div>
+    </section>
+
+    <section id="p-products" class="page hidden">
+      <div class="panel">
+        <h3>Import products (CSV)</h3>
+        <p class="mut">Columns: name, price, cost, stock, category, barcode, emoji. Save your Excel sheet as CSV
+          (UTF-8).</p><button class="lt" id="csvT">⬇️ Download template</button> <button class="pri" id="csvI">⬆️ Import
+          CSV</button><input type="file" id="csvF" accept=".csv,text/csv" class="hidden">
+      </div>
+      <div class="panel">
+        <h3>Add product</h3>
+        <form id="pForm" class="fg">
+          <div><label>Name</label><input id="pName" required maxlength="100"></div>
+          <div><label>Emoji</label><input id="pEmoji" maxlength="8" placeholder="📦"></div>
+          <div><label>Price</label><input id="pPrice" type="number" min=".01" step=".01" required></div>
+          <div><label>Cost</label><input id="pCost" type="number" min="0" step=".01" value="0"></div>
+          <div><label>Stock</label><input id="pStock" type="number" min="0" step="1" value="0"></div>
+          <div><label>Category</label><input id="pCat" maxlength="60"></div>
+          <div><label>Barcode (optional)</label><input id="pBar" maxlength="40"></div><button class="grn">Add</button>
+        </form>
+      </div>
+      <div class="panel tw">
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Category</th>
+              <th>Price</th>
+              <th>Cost</th>
+              <th>Stock</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="pTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="p-orders" class="page hidden">
+      <div class="stats" id="stats"></div>
+      <div class="panel">
+        <div class="fg">
+          <div><label>Search</label><input id="fQ" placeholder="Receipt or product"></div>
+          <div><label>Period</label><select id="fP">
+              <option value="all">All time</option>
+              <option value="today">Today</option>
+              <option value="7">Last 7 days</option>
+              <option value="30">Last 30 days</option>
+              <option value="month">This month</option>
+            </select></div>
+          <div><label>Payment</label><select id="fPay">
+              <option value="all">All</option>
+              <option value="Credit">Credit</option>
+              <option value="Cash">Cash</option>
+              <option value="Card">Card</option>
+              <option value="Other">Other</option>
+            </select></div>
+          <button class="lt" id="csv">Export CSV</button>
+        </div>
+      </div>
+      <div class="panel tw">
+        <table>
+          <thead>
+            <tr>
+              <th>Receipt</th>
+              <th>Date</th>
+              <th>Items</th>
+              <th>Discount</th>
+              <th>Total</th>
+              <th>Payment</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="oTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="p-expenses" class="page hidden">
+      <div class="panel">
+        <h3>Record expense</h3>
+        <form id="xForm" class="fg">
+          <div><label>Category</label><select id="xCat">
+              <option value="Rent">Rent</option>
+              <option value="Utilities">Utilities</option>
+              <option value="Supplies">Supplies</option>
+              <option value="Salaries">Salaries</option>
+              <option value="Maintenance">Maintenance</option>
+              <option value="Other">Other</option>
+            </select></div>
+          <div><label>Description</label><input id="xTitle" required maxlength="120"></div>
+          <div><label>Amount</label><input id="xAmt" type="number" min=".01" step=".01" required></div>
+          <button class="grn">Save</button>
+        </form>
+      </div>
+      <div class="panel tw">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Category</th>
+              <th>Description</th>
+              <th>Amount</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="xTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="p-customers" class="page hidden">
+      <div class="stats" id="cStats"></div>
+      <div class="panel">
+        <h3>Add customer</h3>
+        <form id="cForm" class="fg">
+          <div><label>Name</label><input id="cuName" required maxlength="60"></div>
+          <div><label>Phone (with country code)</label><input id="cuPhone" maxlength="30" placeholder="96170123456">
+          </div>
+          <div><label>Credit limit (0 = no limit)</label><input id="cuLim" type="number" min="0" step="any" value="0">
+          </div><button class="grn">Add</button>
+        </form>
+      </div>
+      <div class="panel tw">
+        <h3>Customers</h3><input id="cuSearch" placeholder="Search customers…"
+          style="max-width:320px;margin-bottom:10px">
+        <table>
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>Phone</th>
+              <th>Balance owed</th>
+              <th>Limit</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="cuTable"></tbody>
+        </table>
+      </div>
+    </section>
+    <section id="p-requests" class="page hidden">
+      <div class="panel tw">
+        <h3>Incoming customer orders</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>Time</th>
+              <th>Order</th>
+              <th>Notes</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="rTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="p-settings" class="page hidden">
+      <div class="cats" id="sTabs"><button class="on" data-s="shop">🏪 Shop profile</button><button data-s="cur">💱
+          Currency &amp; stock</button><button data-s="team">👥 Team &amp; permissions</button><button data-s="log">🧾
+          Activity log</button><button data-s="acc">🔐 Account</button></div>
+      <div class="panel" data-sec="shop">
+        <h3>Shop profile</h3>
+        <p class="mut">Shown on receipts and on your customer menu (name, address and phone are visible to customers).
+        </p>
+        <div class="fg">
+          <div><label>Shop name</label><input id="sName" maxlength="60"></div>
+          <div><label>Phone</label><input id="sPhone" maxlength="30"></div>
+          <div><label>Address</label><input id="sAddr" maxlength="120"></div>
+          <div><label>Tax / registration no. (optional)</label><input id="sTax" maxlength="40"></div>
+        </div>
+        <label>Receipt footer message</label><input id="sFoot" maxlength="120"><button class="pri full sv">Save
+          settings</button>
+      </div>
+      <div class="panel hidden" data-sec="cur">
+        <h3>Currency &amp; stock</h3>
+        <div class="fg">
+          <div><label>Currency symbol</label><input id="sSym" maxlength="5"></div>
+          <div><label>Second currency (e.g. LBP)</label><input id="sCur2" maxlength="8"></div>
+          <div><label>1 main unit = ? second units (0 = off)</label><input id="sRate" type="number" min="0" step="any">
+          </div>
+          <div><label>Low-stock warning at or below</label><input id="sLow" type="number" min="0" step="1"></div>
+        </div>
+        <h4 style="margin-top:18px">Customer menu</h4>
+        <div class="fg">
+          <div><label>Accept customer orders</label><select id="sAcc">
+              <option value="1">Yes</option>
+              <option value="0">No (menu is view-only)</option>
+            </select></div>
+          <div><label>Menu link (share or make a QR code)</label><input id="sLink" readonly></div>
+        </div>
+        <button class="pri full sv">Save settings</button>
+      </div>
+      <div class="hidden" data-sec="team">
+        <div class="panel">
+          <h3>Add a team member</h3>
+          <p class="mut">Create a login for an employee and choose exactly what they can do. They sign in on the same
+            page with their own email and password.</p>
+          <form id="tForm">
+            <div class="fg">
+              <div><label>Full name</label><input id="tName" required maxlength="60"></div>
+              <div><label>Email</label><input id="tEmail" type="email" required></div>
+              <div><label>Password (min 8)</label><input id="tPass" type="password" minlength="8" required
+                  autocomplete="new-password"></div>
+              <div><label>Role preset</label><select id="tRole">
+                  <option value="cashier">Cashier</option>
+                  <option value="stock">Stock keeper</option>
+                  <option value="accountant">Accountant</option>
+                  <option value="manager">Manager (everything except settings)</option>
+                  <option value="custom">Custom</option>
+                </select></div>
+            </div>
+            <label>Permissions</label>
+            <div id="tBoxes" class="boxes"></div><button class="grn full" id="tBtn">Create team member</button>
+          </form>
+        </div>
+        <div class="panel tw">
+          <h3>Team</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Member</th>
+                <th>Permissions</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="tTable"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel hidden tw" data-sec="log">
+        <h3>Activity log</h3>
+        <p class="mut">Last 150 actions by you and your team. Entries cannot be edited or deleted.</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Who</th>
+              <th>Action</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody id="lTable"></tbody>
+        </table>
+      </div>
+      <div class="panel hidden" data-sec="acc">
+        <h3>Account</h3>
+        <div class="fg">
+          <div><label>Login email</label><input id="aEmail" readonly></div>
+          <div><label>Shop ID</label><input id="aId" readonly></div>
+        </div>
+        <button class="lt full" id="aReset">Send password reset email</button><button class="lt full" id="aBackup">⬇️
+          Download full backup (JSON)</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="modal" class="modal">
+    <div class="mc">
+      <div id="mBody"></div>
+      <div class="row"><button class="lt full" id="mClose">Close</button></div>
+    </div>
+  </div>
+  <button id="langBtn" class="lang" type="button">🌐 العربية</button>
+  <div id="toast" class="toast"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,984 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+    <meta name="referrer" content="no-referrer">
+    <title>ShopPOS — Point of sale for your shop</title>
+    <meta name="description"
+        content="نقطة بيع ومخزون وزبائن وفريق في مكان واحد. Point of sale, inventory, customers and team management for small shops.">
+    <meta property="og:title" content="ShopPOS">
+    <meta property="og:description" content="Point of sale, inventory, customers and team management for small shops.">
+    <meta property="og:type" content="website">
+    <meta name="theme-color" content="#14213d">
+    <link rel="icon" href="icon-192.png">
+    <style>
+        :root {
+            --bg: #fff;
+            --soft: #f3f6fb;
+            --ink: #0f172a;
+            --mut: #55637a;
+            --line: #dfe6f0;
+            --card: #fff;
+            --pri: #2563eb;
+            --cy: #06b6d4;
+            --dk: #14213d;
+            --ok: #15803d
+        }
+
+        @media(prefers-color-scheme:dark) {
+            :root:not([data-theme=light]) {
+                --bg: #0b1220;
+                --soft: #0f182b;
+                --ink: #e8edf6;
+                --mut: #9aa8bf;
+                --line: #22304a;
+                --card: #111c33;
+                --ok: #4ade80
+            }
+        }
+
+        :root[data-theme=dark] {
+            --bg: #0b1220;
+            --soft: #0f182b;
+            --ink: #e8edf6;
+            --mut: #9aa8bf;
+            --line: #22304a;
+            --card: #111c33;
+            --ok: #4ade80
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        html {
+            scroll-behavior: smooth;
+            scroll-padding-top: 76px
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--ink);
+            font: 16px/1.7 system-ui, "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif
+        }
+
+        a {
+            color: inherit;
+            text-decoration: none
+        }
+
+        button {
+            font: inherit;
+            color: inherit;
+            cursor: pointer
+        }
+
+        :focus-visible {
+            outline: 3px solid var(--cy);
+            outline-offset: 2px
+        }
+
+        .w {
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 0 20px
+        }
+
+        .hidden {
+            display: none !important
+        }
+
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 9;
+            background: var(--bg);
+            border-bottom: 1px solid var(--line)
+        }
+
+        .hd {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            height: 66px
+        }
+
+        .logo {
+            font-weight: 800;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            gap: 9px
+        }
+
+        .logo img {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px
+        }
+
+        .links {
+            display: flex;
+            gap: 22px;
+            color: var(--mut);
+            font-weight: 600;
+            font-size: 15px
+        }
+
+        .links a:hover {
+            color: var(--pri)
+        }
+
+        .tools {
+            display: flex;
+            gap: 8px;
+            align-items: center
+        }
+
+        .ic {
+            background: none;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            min-height: 40px;
+            min-width: 40px;
+            padding: 4px 10px
+        }
+
+        #menu {
+            display: none
+        }
+
+        .btn {
+            display: inline-block;
+            border: 1px solid transparent;
+            border-radius: 12px;
+            padding: 11px 20px;
+            font-weight: 700;
+            text-align: center
+        }
+
+        .p {
+            background: var(--pri);
+            color: #fff;
+            box-shadow: 0 12px 24px -12px #2563eb
+        }
+
+        .p:hover {
+            background: #1d4ed8
+        }
+
+        .l {
+            border-color: #ffffff55;
+            color: #fff
+        }
+
+        .l:hover {
+            background: #ffffff14
+        }
+
+        .hero {
+            background: linear-gradient(160deg, #0b1530, #14213d 55%, #1b3fa8);
+            color: #fff;
+            padding: 64px 0 76px
+        }
+
+        .hg {
+            display: grid;
+            grid-template-columns: 1fr 1.05fr;
+            gap: 48px;
+            align-items: center
+        }
+
+        .hg>* {
+            min-width: 0
+        }
+
+        h1 {
+            font-size: clamp(34px, 4.6vw, 56px);
+            line-height: 1.2;
+            margin: 0 0 18px
+        }
+
+        h1 em {
+            font-style: normal;
+            color: #67e8f9
+        }
+
+        .lead {
+            color: #cbd5e1;
+            font-size: 19px;
+            margin: 0 0 28px;
+            max-width: 520px
+        }
+
+        .cta {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap
+        }
+
+        .ticks {
+            display: flex;
+            gap: 8px 22px;
+            flex-wrap: wrap;
+            list-style: none;
+            padding: 0;
+            margin: 22px 0 0;
+            color: #a5b4cf;
+            font-size: 14px
+        }
+
+        .ticks li:before {
+            content: "✓ ";
+            color: #67e8f9
+        }
+
+        .demo {
+            display: grid;
+            grid-template-columns: 1.15fr 1fr;
+            gap: 14px;
+            align-items: start
+        }
+
+        .items {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px
+        }
+
+        .item {
+            background: #ffffff12;
+            border: 1px solid #ffffff26;
+            border-radius: 14px;
+            color: #fff;
+            padding: 10px 6px;
+            display: grid;
+            justify-items: center;
+            line-height: 1.5;
+            transition: transform .12s, background .12s
+        }
+
+        .item:hover {
+            background: #ffffff24
+        }
+
+        .item:active {
+            transform: scale(.96)
+        }
+
+        .item i {
+            font-style: normal;
+            font-size: 28px
+        }
+
+        .item .nm {
+            font-size: 13px
+        }
+
+        .item b {
+            color: #67e8f9;
+            font-size: 13px
+        }
+
+        .receipt {
+            background: #fff;
+            color: #0f172a;
+            padding: 18px 16px 26px;
+            border-radius: 12px 12px 0 0;
+            font-size: 14px;
+            -webkit-mask: radial-gradient(7px at 50% 100%, #0000 98%, #000) 50% 0/16px 100%;
+            mask: radial-gradient(7px at 50% 100%, #0000 98%, #000) 50% 0/16px 100%
+        }
+
+        .receipt h2 {
+            font-size: 15px;
+            text-align: center;
+            margin: 0;
+            border-bottom: 1px dashed #94a3b8;
+            padding-bottom: 8px
+        }
+
+        #lines {
+            list-style: none;
+            margin: 0;
+            padding: 8px 0;
+            min-height: 150px
+        }
+
+        #lines li {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 2px 0
+        }
+
+        #lines .empty {
+            color: #64748b;
+            display: block;
+            text-align: center;
+            padding-top: 44px
+        }
+
+        .total {
+            display: flex;
+            justify-content: space-between;
+            border-top: 1px dashed #94a3b8;
+            padding-top: 8px;
+            font-weight: 800;
+            font-size: 19px;
+            font-variant-numeric: tabular-nums
+        }
+
+        #clear {
+            width: 100%;
+            margin-top: 10px;
+            border: 0;
+            background: #eef2f7;
+            color: #14213d;
+            border-radius: 9px;
+            padding: 7px;
+            font-weight: 700
+        }
+
+        .hint {
+            grid-column: 1/-1;
+            text-align: center;
+            color: #a5b4cf;
+            font-size: 13px;
+            margin: 0
+        }
+
+        section {
+            padding: 76px 0
+        }
+
+        .soft {
+            background: var(--soft)
+        }
+
+        .t {
+            font-size: clamp(26px, 3.2vw, 34px);
+            margin: 0 0 8px;
+            line-height: 1.35
+        }
+
+        .sub {
+            color: var(--mut);
+            margin: 0 0 34px;
+            max-width: 620px
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px
+        }
+
+        .card {
+            border: 1px solid var(--line);
+            background: var(--card);
+            border-radius: 16px;
+            padding: 22px
+        }
+
+        .card i {
+            font-style: normal;
+            font-size: 26px;
+            display: grid;
+            place-items: center;
+            width: 50px;
+            height: 50px;
+            border-radius: 14px;
+            background: #2563eb1a;
+            margin-bottom: 12px
+        }
+
+        h3 {
+            margin: 0 0 4px;
+            font-size: 18px
+        }
+
+        .card p,
+        .sec p,
+        .steps p {
+            margin: 0;
+            color: var(--mut);
+            font-size: 15px
+        }
+
+        .two {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            align-items: center
+        }
+
+        .panel {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            padding: 20px
+        }
+
+        .tabs {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-bottom: 14px
+        }
+
+        .tabs button {
+            border: 1px solid var(--line);
+            background: none;
+            border-radius: 20px;
+            padding: 6px 16px;
+            font-weight: 700;
+            font-size: 14px
+        }
+
+        .tabs [aria-selected=true] {
+            background: var(--pri);
+            border-color: var(--pri);
+            color: #fff
+        }
+
+        #perms {
+            list-style: none;
+            margin: 0;
+            padding: 0
+        }
+
+        #perms li {
+            display: flex;
+            gap: 10px;
+            padding: 9px 0;
+            border-bottom: 1px solid var(--line);
+            color: var(--mut)
+        }
+
+        #perms li:before {
+            content: "—";
+            width: 20px
+        }
+
+        #perms li.on {
+            color: var(--ink);
+            font-weight: 700
+        }
+
+        #perms li.on:before {
+            content: "✓";
+            color: var(--ok)
+        }
+
+        .steps {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 24px;
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            counter-reset: s
+        }
+
+        .steps li {
+            counter-increment: s;
+            border-top: 3px solid var(--pri);
+            padding-top: 16px
+        }
+
+        .steps li:before {
+            content: counter(s);
+            font-size: 34px;
+            font-weight: 800;
+            color: var(--pri)
+        }
+
+        .secg {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px
+        }
+
+        .sec {
+            display: flex;
+            gap: 14px;
+            border: 1px solid var(--line);
+            background: var(--card);
+            border-radius: 16px;
+            padding: 20px
+        }
+
+        .sec i {
+            font-style: normal;
+            font-size: 26px
+        }
+
+        .center {
+            text-align: center
+        }
+
+        .center .sub {
+            margin-inline: auto
+        }
+
+        .switch {
+            display: inline-flex;
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 30px;
+            padding: 4px;
+            margin-bottom: 22px
+        }
+
+        .switch button {
+            border: 0;
+            background: none;
+            border-radius: 26px;
+            padding: 7px 20px;
+            font-weight: 700
+        }
+
+        .switch [aria-pressed=true] {
+            background: var(--pri);
+            color: #fff
+        }
+
+        .price {
+            max-width: 430px;
+            margin: 0 auto;
+            background: var(--card);
+            border: 2px solid var(--pri);
+            border-radius: 22px;
+            padding: 30px
+        }
+
+        .am {
+            font-size: 52px;
+            font-weight: 800;
+            line-height: 1.3
+        }
+
+        .am small {
+            font-size: 16px;
+            color: var(--mut);
+            font-weight: 500
+        }
+
+        .save {
+            color: var(--ok);
+            font-weight: 700;
+            min-height: 28px;
+            margin: 0
+        }
+
+        .price ul {
+            list-style: none;
+            padding: 0;
+            margin: 18px 0 24px;
+            text-align: start
+        }
+
+        .price li:before {
+            content: "✓ ";
+            color: var(--ok);
+            font-weight: 800
+        }
+
+        .price .btn {
+            width: 100%
+        }
+
+        .faq {
+            max-width: 740px;
+            margin: 0 auto
+        }
+
+        details {
+            border: 1px solid var(--line);
+            background: var(--card);
+            border-radius: 12px;
+            padding: 14px 18px;
+            margin-bottom: 10px
+        }
+
+        summary {
+            cursor: pointer;
+            font-weight: 700
+        }
+
+        details p {
+            margin: 8px 0 0;
+            color: var(--mut)
+        }
+
+        .end {
+            background: var(--dk);
+            color: #fff;
+            text-align: center
+        }
+
+        .end .t {
+            margin-bottom: 22px
+        }
+
+        footer {
+            border-top: 1px solid #ffffff1f;
+            background: var(--dk);
+            color: #cbd5e1;
+            padding: 26px 0;
+            font-size: 14px
+        }
+
+        footer .w {
+            display: flex;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap
+        }
+
+        footer a {
+            margin-inline-end: 18px
+        }
+
+        @media(max-width:940px) {
+
+            .hg,
+            .two {
+                grid-template-columns: 1fr
+            }
+
+            .grid {
+                grid-template-columns: 1fr 1fr
+            }
+
+            #menu {
+                display: inline-block
+            }
+
+            .links {
+                display: none;
+                position: absolute;
+                top: 66px;
+                inset-inline: 0;
+                background: var(--bg);
+                border-bottom: 1px solid var(--line);
+                flex-direction: column;
+                gap: 0;
+                padding: 6px 20px 14px
+            }
+
+            .links.open {
+                display: flex
+            }
+
+            .links a {
+                padding: 10px 0
+            }
+        }
+
+        @media(max-width:620px) {
+
+            .grid,
+            .secg,
+            .steps {
+                grid-template-columns: 1fr
+            }
+
+            .demo {
+                grid-template-columns: 1fr
+            }
+
+            .items {
+                grid-template-columns: repeat(3, 1fr)
+            }
+
+            section {
+                padding: 54px 0
+            }
+
+            .logo span {
+                display: none
+            }
+
+            .tools .btn {
+                padding: 8px 14px
+            }
+        }
+
+        @media(prefers-reduced-motion:reduce) {
+            html {
+                scroll-behavior: auto
+            }
+
+            .item {
+                transition: none
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <div class="w hd">
+            <a class="logo" href="./"><img src="icon-192.png" alt=""><span>ShopPOS</span></a>
+            <nav class="links" id="links"><a href="#features" data-ar="المزايا">Features</a><a href="#team"
+                    data-ar="الفريق">Team</a><a href="#security" data-ar="الأمان">Security</a><a href="#pricing"
+                    data-ar="الأسعار">Pricing</a><a href="#faq" data-ar="أسئلة شائعة">FAQ</a></nav>
+            <div class="tools"><button type="button" class="ic" id="lg">العربية</button><button type="button" class="ic"
+                    id="theme" aria-label="Dark or light mode">🌓</button><a class="btn p" href="app.html"
+                    data-ar="دخول">Sign in</a><button type="button" class="ic" id="menu" aria-label="Menu"
+                    aria-expanded="false">☰</button></div>
+        </div>
+    </header>
+    <main>
+        <div class="hero">
+            <div class="w hg">
+                <div>
+                    <h1><span data-ar="أدِر محلك">Run your shop</span><br><em data-ar="من شاشة واحدة">from one
+                            screen</em></h1>
+                    <p class="lead"
+                        data-ar="المبيعات والمخزون وديون الزبائن وفريقك، بالعربية والإنجليزية، على الهاتف أو اللوحي أو الحاسوب.">
+                        Sales, stock, customer debts and your team, in Arabic and English, on phone, tablet or computer.
+                    </p>
+                    <div class="cta"><a class="btn p" href="app.html#signup"
+                            data-ar="ابدأ تجربتك المجانية 14 يوماً">Start your 14-day free trial</a><a class="btn l"
+                            href="#features" data-ar="اكتشف المزايا">See features</a></div>
+                    <ul class="ticks">
+                        <li data-ar="بدون بطاقة بنكية">No card needed</li>
+                        <li data-ar="بدون تثبيت">No installation</li>
+                        <li data-ar="نزّل بياناتك متى شئت">Download your data anytime</li>
+                    </ul>
+                </div>
+                <div class="demo">
+                    <div class="items"><button type="button" class="item" data-i="0" data-price="1.5"><i
+                                aria-hidden="true">🥐</i><span class="nm"
+                                data-ar="كرواسون">Croissant</span><b>$1.50</b></button><button type="button"
+                            class="item" data-i="1" data-price="0.8"><i aria-hidden="true">🥖</i><span class="nm"
+                                data-ar="خبز فرنسي">Baguette</span><b>$0.80</b></button><button type="button"
+                            class="item" data-i="2" data-price="2.0"><i aria-hidden="true">☕</i><span class="nm"
+                                data-ar="قهوة">Coffee</span><b>$2.00</b></button><button type="button" class="item"
+                            data-i="3" data-price="1.25"><i aria-hidden="true">🧃</i><span class="nm"
+                                data-ar="عصير">Juice</span><b>$1.25</b></button><button type="button" class="item"
+                            data-i="4" data-price="3.0"><i aria-hidden="true">🍰</i><span class="nm"
+                                data-ar="قطعة كيك">Cake slice</span><b>$3.00</b></button><button type="button"
+                            class="item" data-i="5" data-price="0.5"><i aria-hidden="true">💧</i><span class="nm"
+                                data-ar="مياه">Water</span><b>$0.50</b></button></div>
+                    <div class="receipt">
+                        <h2 data-ar="فاتورة تجريبية">Sample receipt</h2>
+                        <ul id="lines" aria-live="polite">
+                            <li class="empty" data-ar="السلة فارغة">Cart is empty</li>
+                        </ul>
+                        <div class="total"><span data-ar="الإجمالي">Total</span><span id="sum">$0.00</span></div><button
+                            type="button" id="clear" data-ar="بيع جديد">New sale</button>
+                    </div>
+                    <p class="hint" data-ar="جرّبها: اضغط على منتج. هذا عرض توضيحي ولا يُحفظ شيء.">Try it: tap a
+                        product. This is a demo, nothing is saved.</p>
+                </div>
+            </div>
+        </div>
+        <section id="features">
+            <div class="w">
+                <h2 class="t" data-ar="كل ما يحتاجه محلك">Everything your shop needs</h2>
+                <p class="sub" data-ar="العمل اليومي للمحل الصغير بدون تعقيد.">The daily work of a small shop, without
+                    the complexity.</p>
+                <div class="grid">
+                    <article class="card"><i aria-hidden="true">⚡</i>
+                        <h3 data-ar="بيع سريع">Fast point of sale</h3>
+                        <p data-ar="مسح الباركود وتعليق البيع وحساب الباقي وفواتير فورية.">Barcode scanning, held sales,
+                            change calculator and instant invoices.</p>
+                    </article>
+                    <article class="card"><i aria-hidden="true">📦</i>
+                        <h3 data-ar="مخزون مباشر">Live inventory</h3>
+                        <p data-ar="يتحدث المخزون مع كل بيع، مع تنبيهات النقص واستيراد CSV.">Stock updates with every
+                            sale, with low-stock alerts and CSV import.</p>
+                    </article>
+                    <article class="card"><i aria-hidden="true">🧾</i>
+                        <h3 data-ar="فواتير وتقارير">Invoices and reports</h3>
+                        <p data-ar="فواتير للطباعة وتقرير يومي وربح تقديري وأكثر المنتجات مبيعاً.">Printable invoices,
+                            daily report, estimated profit and top sellers.</p>
+                    </article>
+                    <article class="card"><i aria-hidden="true">💳</i>
+                        <h3 data-ar="ديون الزبائن">Customer credit</h3>
+                        <p data-ar="بيع آجل ومتابعة الأرصدة وطباعة الكشوف وتذكير عبر واتساب.">Sell on credit, track
+                            balances, print statements and send WhatsApp reminders.</p>
+                    </article>
+                    <article class="card"><i aria-hidden="true">📱</i>
+                        <h3 data-ar="رابط قائمة الطلبات">Order menu link</h3>
+                        <p data-ar="يتصفح زبائنك منتجاتك ويرسلون طلباتهم من هواتفهم.">Customers browse your products and
+                            send orders from their phones.</p>
+                    </article>
+                    <article class="card"><i aria-hidden="true">💱</i>
+                        <h3 data-ar="عملتان">Two currencies</h3>
+                        <p data-ar="اعرض الإجمالي بعملة ثانية حسب سعر الصرف الذي تحدده.">Show totals in a second
+                            currency at the rate you set.</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+        <section id="team" class="soft">
+            <div class="w two">
+                <div>
+                    <h2 class="t" data-ar="كل موظف يرى عمله فقط">Each person sees only their job</h2>
+                    <p class="sub"
+                        data-ar="ابدأ بدور جاهز ثم عدّل الصلاحيات واحدة واحدة. تبقى الإعدادات وإدارة الفريق للمالك.">
+                        Start from a ready role, then adjust the permissions one by one. Settings and team management
+                        stay with the owner.</p>
+                </div>
+                <div class="panel">
+                    <div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true"
+                            data-role="100000" data-ar="كاشير">Cashier</button><button type="button" role="tab"
+                            aria-selected="false" data-role="010000" data-ar="أمين مخزن">Stock keeper</button><button
+                            type="button" role="tab" aria-selected="false" data-role="001101"
+                            data-ar="محاسب">Accountant</button><button type="button" role="tab" aria-selected="false"
+                            data-role="111111" data-ar="مدير">Manager</button></div>
+                    <ul id="perms">
+                        <li class="on"><span data-ar="إجراء المبيعات">Make sales</span></li>
+                        <li class=""><span data-ar="إدارة المنتجات والمخزون">Manage products and stock</span></li>
+                        <li class=""><span data-ar="عرض المبيعات والتقارير">View sales and reports</span></li>
+                        <li class=""><span data-ar="إدارة المصاريف">Manage expenses</span></li>
+                        <li class=""><span data-ar="معالجة طلبات الزبائن">Handle customer orders</span></li>
+                        <li class=""><span data-ar="إدارة الزبائن والديون">Manage customers and debts</span></li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+        <section>
+            <div class="w">
+                <h2 class="t" data-ar="ابدأ في ثلاث خطوات">Start in three steps</h2>
+                <p class="sub"></p>
+                <ol class="steps">
+                    <li>
+                        <h3 data-ar="أنشئ حسابك">Create your account</h3>
+                        <p data-ar="بريدك وكلمة مرور واسم محلك.">Your email, a password and your shop name.</p>
+                    </li>
+                    <li>
+                        <h3 data-ar="أضف منتجاتك">Add your products</h3>
+                        <p data-ar="واحداً واحداً، أو استورد ملف CSV محفوظاً من Excel.">One by one, or import a CSV file
+                            saved from Excel.</p>
+                    </li>
+                    <li>
+                        <h3 data-ar="ابدأ البيع">Start selling</h3>
+                        <p data-ar="يتحدث المخزون والفواتير والتقارير مع كل بيع.">Stock, invoices and reports update as
+                            you sell.</p>
+                    </li>
+                </ol>
+            </div>
+        </section>
+        <section id="security" class="soft">
+            <div class="w">
+                <h2 class="t" data-ar="بياناتك تبقى لك">Your data stays yours</h2>
+                <p class="sub" data-ar="حماية مبنية في طريقة عمل المحل.">Protection built into how the shop works.</p>
+                <div class="secg">
+                    <article class="sec"><i aria-hidden="true">🧱</i>
+                        <div>
+                            <h3 data-ar="عزل لكل محل">Separated per shop</h3>
+                            <p data-ar="قواعد قاعدة البيانات تسمح لك ولمن تخوّلهم فقط بقراءة بيانات محلك.">Database
+                                rules let only you and the staff you authorise read your shop.</p>
+                        </div>
+                    </article>
+                    <article class="sec"><i aria-hidden="true">🔑</i>
+                        <div>
+                            <h3 data-ar="صلاحيات مطبّقة">Permissions enforced</h3>
+                            <p data-ar="حدود الموظفين تتحقق منها قاعدة البيانات، وليست مجرد إخفاء على الشاشة.">Staff
+                                limits are checked by the database, not only hidden on screen.</p>
+                        </div>
+                    </article>
+                    <article class="sec"><i aria-hidden="true">📜</i>
+                        <div>
+                            <h3 data-ar="سجل النشاط">Activity log</h3>
+                            <p data-ar="اعرف من فعل ماذا ومتى. لا يمكن من التطبيق تعديل السجل أو حذفه.">See who did what
+                                and when. The app cannot edit or delete entries.</p>
+                        </div>
+                    </article>
+                    <article class="sec"><i aria-hidden="true">💾</i>
+                        <div>
+                            <h3 data-ar="نسختك الاحتياطية">Your own backup</h3>
+                            <p data-ar="نزّل بيانات محلك كاملة متى أردت.">Download your full shop data whenever you
+                                want.</p>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+        <section id="pricing">
+            <div class="w center">
+                <h2 class="t" data-ar="سعر واحد وبسيط">One simple price</h2>
+                <p class="sub" data-ar="كل المزايا في الخطة نفسها.">Every feature in the same plan.</p>
+                <div class="switch"><button type="button" id="bm" aria-pressed="true"
+                        data-ar="شهري">Monthly</button><button type="button" id="by" aria-pressed="false"
+                        data-ar="سنوي">Yearly</button></div>
+                <div class="price">
+                    <div class="am" aria-live="polite"><span id="amount">$15</span> <small id="per" data-ar="/ شهرياً">/
+                            month</small></div>
+                    <p class="save" id="save"></p>
+                    <ul>
+                        <li data-ar="تجربة مجانية 14 يوماً">14-day free trial</li>
+                        <li data-ar="بيع ومخزون وتقارير">Point of sale, inventory and reports</li>
+                        <li data-ar="موظفون بصلاحيات مخصصة">Staff with custom permissions</li>
+                        <li data-ar="ديون الزبائن وقائمة الطلبات">Customer credit and order menu</li>
+                        <li data-ar="نسخ احتياطية وسجل نشاط">Backups and activity log</li>
+                    </ul>
+                    <a class="btn p" href="app.html#signup" data-ar="ابدأ التجربة المجانية">Start free trial</a>
+                </div>
+            </div>
+        </section>
+        <section id="faq" class="soft">
+            <div class="w faq">
+                <h2 class="t" data-ar="أسئلة شائعة">Questions</h2>
+                <details>
+                    <summary data-ar="هل أحتاج إلى تثبيت شيء؟">Do I need to install anything?</summary>
+                    <p data-ar="لا. يعمل في المتصفح ويمكن إضافته إلى الشاشة الرئيسية كتطبيق. يتطلب اتصالاً بالإنترنت.">
+                        No. It runs in the browser and can be added to your home screen like an app. An internet
+                        connection is required.</p>
+                </details>
+                <details>
+                    <summary data-ar="هل بيانات محلي خاصة؟">Is my shop's data private?</summary>
+                    <p
+                        data-ar="سجلات محلك لا يقرؤها إلا أنت والموظفون الذين تخوّلهم. رابط القائمة يعرض أسماء المنتجات وأسعارها وتوفرها واسم المحل وعنوانه وهاتفه.">
+                        Your shop's records are readable only by you and the staff you authorise. Your menu link shows
+                        product names, prices, availability and your shop's name, address and phone.</p>
+                </details>
+                <details>
+                    <summary data-ar="ماذا يحدث عند انتهاء التجربة؟">What happens when the trial ends?</summary>
+                    <p
+                        data-ar="يتحول المحل إلى القراءة فقط. تبقى بياناتك محفوظة ويمكنك تنزيلها، وجدّد اشتراكك لمتابعة البيع.">
+                        The shop becomes read-only. Your data is kept and you can download it. Renew to continue
+                        selling.</p>
+                </details>
+                <details>
+                    <summary data-ar="هل يمكن تخصيص النظام؟">Can the system be customised?</summary>
+                    <p
+                        data-ar="نعم. إذا أردت إخفاء قسم أو إضافة ميزة، تواصل معنا. التخصيص يُدفع مقابله مبلغ إضافي مرة واحدة، ويُحدَّد قبل البدء.">
+                        Yes. If you want a section hidden or a feature added, contact us. Customisation costs an extra
+                        one-time fee, quoted before we start.</p>
+                </details>
+                <details>
+                    <summary data-ar="كيف أدفع؟">How do I pay?</summary>
+                    <p data-ar="تواصل معنا وسنفعّل اشتراكك بعد الدفع.">Contact us and we will activate your subscription
+                        after payment.</p>
+                </details>
+            </div>
+        </section>
+        <section class="end">
+            <div class="w">
+                <h2 class="t" data-ar="نفّذ أول عملية بيع اليوم">Make your first sale today</h2><a class="btn p"
+                    href="app.html#signup" data-ar="أنشئ حساب محلك">Create your shop account</a>
+            </div>
+        </section>
+    </main>
+    <footer>
+        <div class="w"><span>© ShopPOS</span><span><a href="terms.html" data-ar="شروط الاستخدام">Terms</a><a
+                    href="privacy.html" data-ar="سياسة الخصوصية">Privacy</a><a id="wa" class="hidden" target="_blank"
+                    rel="noopener noreferrer" data-ar="واتساب">WhatsApp</a></span></div>
+    </footer>
+    <script src="index.js"></script>
+</body>
+
+</html>
