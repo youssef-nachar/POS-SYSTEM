@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getDatabase, ref, onValue, get, set, push, remove, update, query, limitToLast, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, inMemoryPersistence, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updateProfile, sendPasswordResetEmail, sendEmailVerification } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+import { initializeAuth, browserSessionPersistence, inMemoryPersistence, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updateProfile, sendPasswordResetEmail, sendEmailVerification } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
 /* Refuse to run inside another site's frame (clickjacking) */
 if (window.top !== window.self) { document.documentElement.textContent = ""; throw new Error("Framing is not allowed"); }
@@ -9,7 +9,7 @@ if (window.top !== window.self) { document.documentElement.textContent = ""; thr
 const cfg = { apiKey: "AIzaSyAzA0XPVzn7dZYYKbqjoWD4XoH2MEHxq_s", authDomain: "pos-system-b20e2.firebaseapp.com", databaseURL: "https://pos-system-b20e2-default-rtdb.firebaseio.com", projectId: "pos-system-b20e2", appId: "1:709615712934:web:2a06fe3e6aa1630fe69267" };
 const SUPPORT_WA = ""; /* your support WhatsApp number with country code, e.g. 96170123456 (shown to shops when their subscription ends) */
 const app = initializeApp(cfg), app2 = initializeApp(cfg, "sec"); /* app2: lets the owner create staff without being signed out */
-const db = getDatabase(app), auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] }), auth2 = initializeAuth(app2, { persistence: inMemoryPersistence }), $ = i => document.getElementById(i);
+const db = getDatabase(app), auth = initializeAuth(app, { persistence: [browserSessionPersistence, inMemoryPersistence] }), auth2 = initializeAuth(app2, { persistence: inMemoryPersistence }), $ = i => document.getElementById(i);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeSym = v => String(v ?? "$").replace(/[<>&"'`]/g, "").slice(0, 5) || "$";
 const reqList = v => list(v).map(r => ({ ...r, items: Object.values(r.items && typeof r.items === "object" ? r.items : {}).filter(i => i && typeof i === "object").slice(0, 100) }));
@@ -103,7 +103,7 @@ onAuthStateChanged(auth, async u => {
   watch(base + "/billing", v => { S.bill = v || null; F = (v && v.features) || {}; applyNav(); showApp(); rBill(); syncMenu() });
   watch(base + "/settings", v => { S.set = { ...S.set, ...(v || {}) }; S.set.sym = safeSym(S.set.sym); if (me.owner && v) syncSettings(); $("topName").textContent = "🛍️ " + S.set.name; fillSet(); all(); if (me.owner && v) update(ref(db, "shopIndex/" + uid), { name: S.set.name, phone: S.set.phone || "", email: auth.currentUser?.email || "", lastSeen: Date.now() }).catch(() => { }) });
   watch(base + "/products", v => { S.products = list(v); menuReady = true; all(); syncMenu() });
-  if (can("sales")) watch(base + "/orders", v => { S.orders = list(v); all() });
+  if (can("sales")) watch(base + "/orders", v => { S.orders = list(v).map(applyReturns); all() });
   if (can("expenses") || can("sales")) watch(base + "/expenses", v => { S.expenses = list(v); all() });
   if (can("requests")) { let first = true, seen = 0; watch(base + "/requests", v => { S.requests = reqList(v); rReq(); if (!first && S.requests.length > seen) { beep(); toast("🔔 New customer order!") } seen = S.requests.length; first = false }) }
   if (can("customers") || can("pos")) { watch(base + "/customers", v => { S.customers = list(v); rCust() }); watch(base + "/ledger", v => { S.ledger = v || {}; rCust() }) }
@@ -226,7 +226,7 @@ function rOrders() {
   const pm = {}; ok.forEach(o => addPay(pm, o)); const st = [["Net sales", m(rev)], ["Receipts", ok.length], ["Product cost", m(cost)], ["Expenses", m(ex)], ["Estimated profit", `<span style="color:${pr >= 0 ? "var(--grn)" : "var(--red)"}">${m(pr)}</span>`], ["Average receipt", m(ok.length ? rev / ok.length : 0)], ["Cash sales", m(pm.Cash || 0)], ["Card sales", m(pm.Card || 0)]];
   $("stats").innerHTML = st.map(([a, b]) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`).join("");
   $("oTable").innerHTML = shown.map(o => { const it = o.items || [], d = dt(o.date); return `<tr><td><b>${esc(o.id || o.k)}</b>${o.voided ? ' <span class="badge" style="background:#fee2e2;color:#b91c1c">VOIDED</span>' : ""}</td><td>${d ? esc(d.toLocaleString()) : "—"}</td><td>${it.map(i => esc(i.name) + " ×" + (Number(i.qty) || 0)).join(", ")}</td><td>${m(o.discount)}</td><td><b>${m(o.total)}</b></td><td><span class="badge">${esc(o.paymentMethod || "?")}</span></td><td><button class="lt" data-r="${esc(o.k)}">Details</button></td></tr>` }).join("") || '<tr><td colspan="7" class="mut">No sales match.</td></tr>';
-  $("oTable").querySelectorAll("[data-r]").forEach(b => b.onclick = () => { const o = S.orders.find(x => x.k === b.dataset.r); modal(invHTML(o) + '<button class="pri full" id="prR">🖨️ Print invoice</button><button class="lt full" id="waR">💬 Share on WhatsApp</button><select id="paperSel" style="width:100%;margin-top:8px"><option value="80">Receipt 80 mm</option><option value="58">Receipt 58 mm</option><option value="a4">A4 page</option></select>' + (me.owner && !o.voided ? '<button class="red full" id="vdR">↩️ Void sale</button>' : "") + (o.voided ? '<p class="mut"><b>VOIDED</b></p>' : "")); $("prR").onclick = () => printR(o); $("waR").onclick = () => shareWA(o); initPaper(); if ($("vdR")) $("vdR").onclick = () => voidSale(o) })
+  $("oTable").querySelectorAll("[data-r]").forEach(b => b.onclick = () => { const o = S.orders.find(x => x.k === b.dataset.r); modal(invHTML(o) + '<button class="pri full" id="prR">🖨️ Print invoice</button><button class="lt full" id="waR">💬 Share on WhatsApp</button><select id="paperSel" style="width:100%;margin-top:8px"><option value="80">Receipt 80 mm</option><option value="58">Receipt 58 mm</option><option value="a4">A4 page</option></select>' + (me.owner && !o.voided && (o.items || []).length ? '<button class="lt full" id="rtR">↩ Partial return</button>' : "") + (me.owner && !o.voided ? '<button class="red full" id="vdR">↩️ Void sale</button>' : "") + (o.voided ? '<p class="mut"><b>VOIDED</b></p>' : "")); $("prR").onclick = () => printR(o); $("waR").onclick = () => shareWA(o); initPaper(); if ($("vdR")) $("vdR").onclick = () => voidSale(o); if ($("rtR")) $("rtR").onclick = () => returnModal(o) })
 }
 ["fQ", "fP", "fPay"].forEach(i => $(i).addEventListener(i === "fQ" ? "input" : "change", rOrders));
 $("csv").onclick = () => {
@@ -263,12 +263,13 @@ function rReq() {
 const INV_CSS = '.inv{font:12px/1.45 system-ui,Arial,sans-serif;color:#000;background:#fff;width:72mm;max-width:100%;margin:0 auto;padding:10px 8px;border-radius:6px;box-shadow:0 0 0 1px #e2e8f0}.inv .hd{text-align:center;border-bottom:1px dashed #000;padding-bottom:8px;margin-bottom:6px}.inv h2{margin:0 0 2px;font-size:17px}.inv .ti{text-align:center;margin:6px 0}.inv .ti b{font-size:14px;letter-spacing:.12em}.inv .mt{border-bottom:1px dashed #000;padding-bottom:6px;margin-bottom:6px}.inv table{width:100%;border-collapse:collapse;min-width:0;margin:4px 0}.inv th{padding:3px 2px;font-size:11px;text-align:start;border-bottom:1px solid #000}.inv td{padding:4px 2px;border-bottom:1px dotted #999;vertical-align:top}.inv .u{color:#555;font-size:10px}.inv .n{text-align:end!important;white-space:nowrap}.inv .s{display:flex;justify-content:space-between;gap:8px;padding:2px 0}.inv .g{border-top:2px solid #000;border-bottom:2px solid #000;font-size:15px;font-weight:800;padding:5px 0;margin:6px 0}.inv .ft{text-align:center;margin-top:10px;padding-top:6px;border-top:1px dashed #000;font-size:11px}@media print{.inv{box-shadow:none;padding:0;border-radius:0}}';
 document.head.appendChild(Object.assign(document.createElement("style"), { textContent: INV_CSS }));
 function invHTML(o) {
+  const rt = o.returned || 0, net = o.total; if (o.orig) o = { ...o, ...o.orig };
   const t = S.set, it = o.items || [], d = dt(o.date), n = it.reduce((a, i) => a + (Number(i.qty) || 0), 0), sub = Number(o.subtotal ?? it.reduce((a, i) => a + Number(i.price || 0) * Number(i.qty || 0), 0)), eq = m2(Number(o.total)), L = (a, b) => `<div class="s"><span>${a}</span><span>${b}</span></div>`;
   return `<div class="inv"><div class="hd"><h2>${esc(t.name)}</h2>${t.address ? `<div>${esc(t.address)}</div>` : ""}${t.phone ? `<div>${esc(t.phone)}</div>` : ""}${t.taxId ? `<div>Tax ID: ${esc(t.taxId)}</div>` : ""}</div>
 <div class="ti"><b>INVOICE</b><div>${esc(o.id || o.k)}</div></div>
 <div class="mt">${L("Date &amp; time", esc(d ? d.toLocaleString() : "—"))}${L("Served by", esc(o.by || "—"))}${o.customerName ? L("Customer", esc(o.customerName)) : ""}${L("Payment", esc(o.paymentMethod === "Split" ? (LANG === "ar" ? "نقداً " : "Cash ") + m(o.cashPart) + " + " + (LANG === "ar" ? "بطاقة " : "Card ") + m(o.cardPart) : (o.paymentMethod || "—")))}</div>
 <table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Amount</th></tr></thead><tbody>${it.map(i => `<tr><td>${esc(i.name)}<div class="u">${m(i.price)}</div></td><td class="n">${Number(i.qty) || 0}</td><td class="n">${m(Number(i.price || 0) * Number(i.qty || 0))}</td></tr>`).join("") || '<tr><td colspan="3">No item details saved.</td></tr>'}</tbody></table>
-${L("Total items", n)}${L("Subtotal", m(sub))}${Number(o.discount) > 0 ? L("Discount", "− " + m(o.discount)) : ""}<div class="s g"><span>TOTAL</span><span>${m(o.total)}</span></div>${eq ? L("Equivalent", eq) : ""}<div class="ft">${esc(t.footer || "Thank you!")}</div></div>`
+${L("Total items", n)}${L("Subtotal", m(sub))}${Number(o.discount) > 0 ? L("Discount", "− " + m(o.discount)) : ""}<div class="s g"><span>TOTAL</span><span>${m(o.total)}</span></div>${rt ? L("Returned", "− " + m(rt)) + L("Net total", m(net)) : ""}${eq ? L("Equivalent", eq) : ""}<div class="ft">${esc(t.footer || "Thank you!")}</div></div>`
 }
 function addPay(pay, o) { if (o.paymentMethod === "Split") { pay.Cash = (pay.Cash || 0) + Number(o.cashPart || 0); pay.Card = (pay.Card || 0) + Number(o.cardPart || 0) } else { const k = o.paymentMethod || "?"; pay[k] = (pay[k] || 0) + Number(o.total || 0) } }
 function shareWA(o) {
@@ -398,6 +399,14 @@ async function voidSale(o) {
 
 /* ---------- Arabic / English (RTL) ---------- */
 const AR = Object.fromEntries(`Sign in|تسجيل الدخول
+↩ Partial return|↩ مرتجع جزئي
+Refund amount|مبلغ الاسترجاع
+Confirm return|تأكيد المرتجع
+Choose at least one item.|اختر صنفاً واحداً على الأقل.
+Return saved.|تم حفظ المرتجع.
+Returned|مرتجع
+Net total|الصافي
+📖 Guide|📖 الدليل
 Margin|الهامش
 Split|مقسّم
 📋 Stock count|📋 جرد المخزون
@@ -859,3 +868,49 @@ if (![...$("fPay").options].some(o => o.value === "Split")) $("fPay").add(new Op
 
 /* Keep the "× qty" badges on the product cards in sync with the cart */
 { const rc = rCart; rCart = function () { rc(); rProducts() } }
+
+/* ---------- Partial returns (owner): returns are stored on the order; reports see the net order ---------- */
+function applyReturns(o) {
+  const rs = Object.values(o.returns || {}); if (!rs.length) return o;
+  const back = {}; let amt = 0, rc = 0; rs.forEach(r => { amt += Number(r.amount) || 0; Object.values(r.items || {}).forEach(i => back[i.id] = (back[i.id] || 0) + (Number(i.qty) || 0)) });
+  const items = (o.items || []).map(i => { const q = Math.min(Number(i.qty) || 0, back[i.id] || 0); rc += q * (Number(i.cost) || 0); return { ...i, qty: (Number(i.qty) || 0) - q } }).filter(i => i.qty > 0);
+  return { ...o, orig: { total: o.total, items: o.items, cost: o.cost, subtotal: o.subtotal }, returned: Math.round(amt * 100) / 100, total: Math.max(0, Math.round((Number(o.total) - amt) * 100) / 100), cost: Math.max(0, (Number(o.cost) || 0) - rc), items }
+}
+function returnModal(o) {
+  const o0 = o.orig || o, rd = x => Math.round(x * 100) / 100, sub = (o0.items || []).reduce((a, i) => a + Number(i.price || 0) * (Number(i.qty) || 0), 0), ratio = sub > 0 ? Number(o0.total) / sub : 1;
+  modal(`<h2>↩ Partial return</h2><p class="mut">${esc(o.id || "")}</p><div id="rtL">${o.items.map(i => `<div class="row"><span>${esc(i.name)} <small class="mut">(${Number(i.qty)} × ${m(i.price)})</small></span><input type="number" min="0" max="${Number(i.qty)}" step="1" value="0" data-r="${esc(i.id)}" style="width:70px"></div>`).join("")}</div><div class="row"><span class="mut">Refund amount</span><b id="rtAmt">—</b></div><button class="red full" id="rtGo">Confirm return</button>`);
+  const calc = () => { const sel = []; let a = 0; $("rtL").querySelectorAll("[data-r]").forEach(inp => { const it = o.items.find(x => x.id === inp.dataset.r), q = Math.min(Math.max(Math.floor(Number(inp.value) || 0), 0), Number(it.qty)); if (q > 0) { sel.push({ id: it.id, qty: q }); a += q * Number(it.price || 0) * ratio } }); return { sel, amt: Math.min(rd(a), Number(o.total)) } };
+  $("rtL").oninput = () => { const { amt } = calc(); $("rtAmt").textContent = amt > 0 ? m(amt) : "—" };
+  $("rtGo").onclick = async () => {
+    const { sel, amt } = calc(); if (!sel.length || !(amt > 0)) return toast("Choose at least one item.", true);
+    const u = {}, now = new Date().toISOString(); u[`${base}/orders/${o.k}/returns/${push(ref(db, `${base}/orders/${o.k}/returns`)).key}`] = { date: now, by: "Owner", amount: amt, items: sel };
+    sel.forEach(i => { const p = S.products.find(x => x.k === i.id); if (p) u[`${base}/products/${p.k}/stock`] = Number(p.stock) + i.qty });
+    if (o.paymentMethod === "Credit" && o.customerId) u[`${base}/ledger/${o.customerId}/${push(ref(db, `${base}/ledger/${o.customerId}`)).key}`] = { type: "void", amount: amt, date: now, orderId: o.id || "", by: "Owner" };
+    $("rtGo").disabled = true;
+    try { await update(ref(db), u); logA("Partial return", (o.id || "") + " · " + m(amt)); $("modal").classList.remove("open"); toast("Return saved.") } catch (x) { $("rtGo").disabled = false; toast(err(x), true) }
+  }
+}
+
+/* ---------- Step-by-step guide (opens from the top bar, follows the current language) ---------- */
+const GUIDE = {
+  en: [["1. Set up your shop", ["Owner: open Settings and enter the shop name, currency and low-stock level.", "In Settings add each employee and tick only the pages they may use (a cashier can have Sale only).", "Download a backup from Settings from time to time."]],
+  ["2. Add your products", ["Open Products and add each item: name, price, cost, stock, category, barcode.", "Many items? Import them from a CSV file.", "The margin under each cost is your profit % (red = below 10%).", "After counting the shelves use 📋 Stock count to correct the quantities."]],
+  ["3. Make a sale", ["Open Sale. Tap Add on a product, scan with 📷, or type a name or barcode and press Enter (3*code adds 3 pieces).", "Press ⭐ on a product to pin it to the top.", "Change quantities in the cart, add a discount, or press Hold to park the sale and serve someone else.", "At checkout choose Cash, Card, Split (cash + card), Credit (pick a customer) or Other.", "Print the receipt or send it by WhatsApp. Pick the paper size (80 mm, 58 mm or A4) once on each device."]],
+  ["4. Shifts and the cash drawer", ["At the start of the day press 💵 Shift, enter the cash in the drawer and open the shift.", "Every sale is added to the shift automatically.", "At the end press 💵 Shift, count the cash, enter it and close. A difference of 0 is green, anything else red."]],
+  ["5. Customers and credit", ["Add customers with a phone number including the country code (needed for WhatsApp).", "Sell on Credit by choosing the customer at checkout.", "When they pay, record the payment on the customer page and print their statement whenever you need it."]],
+  ["6. Orders, returns and reports", ["Orders lists every sale. Filter by date or payment type and search by receipt number or item.", "Tap a sale to reprint it. The owner can void the whole sale or make a Partial return: choose the items and the stock is restored.", "Use the daily report and the CSV export for your accounts. The Cash and Card totals match the shift."]],
+  ["7. Expenses", ["Record rent, salaries and bills in Expenses. They are subtracted from the estimated profit."]],
+  ["8. Orders from your customers", ["Copy your shop's menu link from Settings and share it with customers.", "New orders ring 🔔 in the customer-orders tab.", "Press To cart: the order turns green. Finish the sale and it leaves the list."]],
+  ["9. Good to know", ["Closing the browser tab signs you out automatically.", "Shortcuts: F2 search, F9 checkout, Esc closes windows.", "Change the language or dark mode from the top bar."]]],
+  ar: [["1. تجهيز المحل", ["المالك: افتح الإعدادات وأدخل اسم المحل والعملة وحد التنبيه لنفاد المخزون.", "من الإعدادات أضف كل موظف وحدّد الصفحات المسموحة له فقط (يمكن أن يرى الكاشير صفحة البيع وحدها).", "نزّل نسخة احتياطية من الإعدادات من وقت لآخر."]],
+  ["2. إضافة المنتجات", ["افتح المنتجات وأضف كل صنف: الاسم والسعر والتكلفة والمخزون والفئة والباركود.", "عندك أصناف كثيرة؟ استوردها من ملف CSV.", "الهامش تحت التكلفة هو نسبة ربحك (الأحمر = أقل من 10%).", "بعد عدّ الرفوف استخدم 📋 جرد المخزون لتصحيح الكميات."]],
+  ["3. إجراء بيع", ["افتح البيع. اضغط Add على المنتج أو امسحه بـ 📷 أو اكتب الاسم أو الباركود واضغط Enter (3*الباركود يضيف 3 قطع).", "اضغط ⭐ على المنتج لتثبيته في الأعلى.", "عدّل الكميات في السلة وأضف خصماً، أو اضغط Hold لتعليق البيع وخدمة زبون آخر.", "عند الدفع اختر نقداً أو بطاقة أو مقسّم (نقد + بطاقة) أو آجل (اختر الزبون) أو أخرى.", "اطبع الفاتورة أو أرسلها عبر واتساب، واختر حجم الورق (80 ملم أو 58 ملم أو A4) مرة واحدة لكل جهاز."]],
+  ["4. الورديات وصندوق النقد", ["في بداية اليوم اضغط 💵 الوردية وأدخل النقد الموجود في الصندوق وافتح الوردية.", "كل عملية بيع تُضاف إلى الوردية تلقائياً.", "في النهاية اضغط 💵 الوردية وعدّ النقد وأدخله ثم أغلق. الفرق صفر يظهر أخضر وأي فرق آخر أحمر."]],
+  ["5. الزبائن والبيع الآجل", ["أضف الزبائن مع رقم الهاتف بمفتاح الدولة (مطلوب لواتساب).", "للبيع الآجل اختر الزبون عند الدفع.", "عندما يسدّد الزبون سجّل الدفعة في صفحته واطبع كشف حسابه متى شئت."]],
+  ["6. المبيعات والمرتجعات والتقارير", ["تعرض صفحة Orders كل المبيعات. صفِّ حسب التاريخ أو طريقة الدفع وابحث برقم الفاتورة أو الصنف.", "اضغط على أي عملية لإعادة طباعتها. يستطيع المالك إلغاء البيع كاملاً أو عمل مرتجع جزئي: اختر الأصناف فيعود المخزون.", "استخدم التقرير اليومي وتصدير CSV لحساباتك. مجموع النقد والبطاقة يطابق الوردية."]],
+  ["7. المصاريف", ["سجّل الإيجار والرواتب والفواتير في المصاريف، وتُخصم من الربح التقديري."]],
+  ["8. طلبات الزبائن", ["انسخ رابط قائمة محلك من الإعدادات وشاركه مع الزبائن.", "الطلبات الجديدة تُصدر تنبيه 🔔 في تبويب طلبات الزبائن.", "اضغط To cart فيتحول الطلب إلى الأخضر. أتمم البيع فيختفي من القائمة."]],
+  ["9. معلومات مفيدة", ["إغلاق تبويب المتصفح يسجّل خروجك تلقائياً.", "الاختصارات: F2 للبحث وF9 للدفع وEsc لإغلاق النوافذ.", "غيّر اللغة أو الوضع الداكن من الشريط العلوي."]]]
+};
+$("logout").before(Object.assign(document.createElement("button"), { className: "lt", id: "guideBtn", textContent: "📖 Guide" }));
+$("guideBtn").onclick = () => modal(`<h2>${LANG === "ar" ? "📖 دليل الاستخدام خطوة بخطوة" : "📖 Step-by-step guide"}</h2><div style="max-height:70vh;overflow:auto">${GUIDE[LANG === "ar" ? "ar" : "en"].map(([t, st], n) => `<details${n ? "" : " open"} style="margin:8px 0"><summary><b>${t}</b></summary><ol style="margin:6px 0">${st.map(x => `<li style="margin:4px 0">${x}</li>`).join("")}</ol></details>`).join("")}</div>`);
