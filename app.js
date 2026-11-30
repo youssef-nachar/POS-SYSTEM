@@ -399,6 +399,20 @@ async function voidSale(o) {
 
 /* ---------- Arabic / English (RTL) ---------- */
 const AR = Object.fromEntries(`Sign in|تسجيل الدخول
+🧾 Reorder list|🧾 قائمة إعادة الطلب
+Items at or below the low-stock level. Edit the quantity to order.|الأصناف التي وصلت إلى حد التنبيه أو أقل. عدّل الكمية المراد طلبها.
+💬 Send by WhatsApp|💬 إرسال عبر واتساب
+Copy list|نسخ القائمة
+Copied.|تم النسخ.
+Could not copy.|تعذر النسخ.
+📈 Profit report|📈 تقرير الأرباح
+Based on the filters currently selected in Orders (voided sales excluded).|حسب الفلاتر المختارة حالياً في المبيعات (بدون الفواتير الملغاة).
+By category|حسب الفئة
+By product|حسب المنتج
+Revenue|الإيرادات
+Profit|الربح
+Export CSV|تصدير CSV
+No sales in this period.|لا توجد مبيعات في هذه الفترة.
 ↩ Partial return|↩ مرتجع جزئي
 Refund amount|مبلغ الاسترجاع
 Confirm return|تأكيد المرتجع
@@ -914,3 +928,30 @@ const GUIDE = {
 };
 $("logout").before(Object.assign(document.createElement("button"), { className: "lt", id: "guideBtn", textContent: "📖 Guide" }));
 $("guideBtn").onclick = () => modal(`<h2>${LANG === "ar" ? "📖 دليل الاستخدام خطوة بخطوة" : "📖 Step-by-step guide"}</h2><div style="max-height:70vh;overflow:auto">${GUIDE[LANG === "ar" ? "ar" : "en"].map(([t, st], n) => `<details${n ? "" : " open"} style="margin:8px 0"><summary><b>${t}</b></summary><ol style="margin:6px 0">${st.map(x => `<li style="margin:4px 0">${x}</li>`).join("")}</ol></details>`).join("")}</div>`);
+
+/* ---------- Reorder list: low-stock items with an editable order quantity, sent by WhatsApp ---------- */
+$("scBtn").after(Object.assign(document.createElement("button"), { className: "lt", id: "roBtn", textContent: "🧾 Reorder list" }));
+$("roBtn").onclick = () => {
+  const lw = Number(S.set.low) || 0, low = S.products.filter(p => (Number(p.stock) || 0) <= lw).sort((a, b) => (Number(a.stock) || 0) - (Number(b.stock) || 0));
+  if (!low.length) return toast("Everything is well stocked 🎉");
+  modal(`<h2>🧾 Reorder list</h2><p class="mut">Items at or below the low-stock level. Edit the quantity to order.</p><div style="max-height:46vh;overflow:auto"><table><thead><tr><th>Item</th><th>Stock</th><th>Order</th></tr></thead><tbody id="roT">${low.map(p => `<tr><td>${esc(p.emoji || "📦")} ${esc(p.name)}</td><td>${Number(p.stock) || 0}</td><td><input type="number" min="0" step="1" style="width:80px" data-k="${esc(p.k)}" value="${Math.max(1, lw * 2 - (Number(p.stock) || 0))}"></td></tr>`).join("")}</tbody></table></div><button class="grn full" id="roWa">💬 Send by WhatsApp</button><button class="lt full" id="roCp">Copy list</button>`);
+  const text = () => `*${S.set.name}* — ${LANG === "ar" ? "طلب شراء" : "Purchase order"}\n` + [...$("roT").querySelectorAll("input")].filter(i => Number(i.value) >= 1).map(i => `• ${low.find(p => p.k === i.dataset.k).name} × ${Math.floor(Number(i.value))}`).join("\n");
+  $("roWa").onclick = () => window.open("https://wa.me/?text=" + encodeURIComponent(text()), "_blank", "noopener");
+  $("roCp").onclick = async () => { try { await navigator.clipboard.writeText(text()); toast("Copied.") } catch (_) { toast("Could not copy.", true) } }
+};
+
+/* ---------- Profit report: by product and by category, for the orders currently shown in the Orders tab ---------- */
+$("csv").after(Object.assign(document.createElement("button"), { className: "lt", id: "prBtn", textContent: "📈 Profit report" }));
+$("prBtn").onclick = () => {
+  const P = {}, C = {}, rd = x => Math.round(x * 100) / 100;
+  shown.filter(o => !o.voided).forEach(o => {
+    const sub = (o.items || []).reduce((a, i) => a + Number(i.price || 0) * (Number(i.qty) || 0), 0), ratio = sub > 0 ? Number(o.total) / sub : 1;
+    (o.items || []).forEach(i => { const q = Number(i.qty) || 0, r = P[i.name] ||= { n: i.name, q: 0, rev: 0, cost: 0, cat: (S.products.find(x => x.k === i.id) || {}).category || "—" }; r.q += q; r.rev += Number(i.price || 0) * q * ratio; r.cost += Number(i.cost || 0) * q })
+  });
+  const rows = Object.values(P).map(r => ({ ...r, pr: r.rev - r.cost })).sort((a, b) => b.pr - a.pr);
+  if (!rows.length) return toast("No sales in this period.", true);
+  rows.forEach(r => { const c = C[r.cat] ||= { n: r.cat, rev: 0, pr: 0 }; c.rev += r.rev; c.pr += r.pr });
+  const mg = (p, r) => r > 0 ? Math.round(p / r * 100) + "%" : "—", cell = v => `"${String(v).replace(/"/g, '""').replace(/^([=+\-@])/, "'$1")}"`;
+  modal(`<h2>📈 Profit report</h2><p class="mut">Based on the filters currently selected in Orders (voided sales excluded).</p><div style="max-height:56vh;overflow:auto"><h3>By category</h3><table><thead><tr><th>Category</th><th>Revenue</th><th>Profit</th></tr></thead><tbody>${Object.values(C).sort((a, b) => b.pr - a.pr).map(c => `<tr><td>${esc(c.n)}</td><td>${m(rd(c.rev))}</td><td>${m(rd(c.pr))} <small class="mut">${mg(c.pr, c.rev)}</small></td></tr>`).join("")}</tbody></table><h3>By product</h3><table><thead><tr><th>Item</th><th>Qty</th><th>Revenue</th><th>Profit</th></tr></thead><tbody>${rows.slice(0, 40).map(r => `<tr><td>${esc(r.n)}</td><td>${r.q}</td><td>${m(rd(r.rev))}</td><td style="color:${r.pr < 0 ? "var(--red)" : "inherit"}">${m(rd(r.pr))} <small class="mut">${mg(r.pr, r.rev)}</small></td></tr>`).join("")}</tbody></table></div><button class="lt full" id="prCsv">Export CSV</button>`);
+  $("prCsv").onclick = () => { const t = "\ufeff" + [["Product", "Category", "Qty", "Revenue", "Cost", "Profit"], ...rows.map(r => [r.n, r.cat, r.q, rd(r.rev), rd(r.cost), rd(r.pr)])].map(l => l.map(cell).join(",")).join("\n"), a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t], { type: "text/csv;charset=utf-8" })); a.download = "profit-report.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000) }
+};
