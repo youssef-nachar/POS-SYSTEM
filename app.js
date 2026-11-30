@@ -79,7 +79,7 @@ function applyNav() {
 }
 onAuthStateChanged(auth, async u => {
   if (shopId) return; off.forEach(f => f()); off = [];
-  $("auth").classList.toggle("hidden", !!u); $("app").classList.toggle("hidden", !u); if (!u) return;
+  $("auth").classList.toggle("hidden", !!u); $("app").classList.add("hidden"); if (!u) return;
   Object.assign(S, { bill: null, customers: [], ledger: {}, held: [], products: [], orders: [], expenses: [], requests: [], staff: [], cart: [], disc: 0 });
   const dn = u.displayName || "", isStaff = dn.startsWith("S:"); uid = isStaff ? dn.slice(2) : u.uid; base = `shops/${uid}`; me = { owner: !isStaff, perms: {}, name: "" };
   if (isStaff) {
@@ -100,8 +100,8 @@ onAuthStateChanged(auth, async u => {
       if (!(await get(ref(db, `shopIndex/${uid}/created`))).exists()) await set(ref(db, `shopIndex/${uid}/created`), serverTimestamp())
     } catch (x) { toast(err(x), true) }
   }
-  menuReady = false; F = {}; applyNav(); const first = document.querySelector(".nav button:not(.hidden)"); if (first) first.click(); logA("Signed in", "");
-  watch(base + "/billing", v => { S.bill = v || null; F = (v && v.features) || {}; applyNav(); rBill(); syncMenu() });
+  menuReady = false; F = {}; applyNav(); const showApp = () => $("app").classList.remove("hidden"); setTimeout(() => auth.currentUser && showApp(), 4000); const first = document.querySelector(".nav button:not(.hidden)"); if (first) first.click(); logA("Signed in", "");
+  watch(base + "/billing", v => { S.bill = v || null; F = (v && v.features) || {}; applyNav(); showApp(); rBill(); syncMenu() });
   watch(base + "/settings", v => { S.set = { ...S.set, ...(v || {}) }; S.set.sym = safeSym(S.set.sym); if (me.owner && v) syncSettings(); $("topName").textContent = "🛍️ " + S.set.name; fillSet(); all(); if (me.owner && v) update(ref(db, "shopIndex/" + uid), { name: S.set.name, phone: S.set.phone || "", email: auth.currentUser?.email || "", lastSeen: Date.now() }).catch(() => { }) });
   watch(base + "/products", v => { S.products = list(v); menuReady = true; all(); syncMenu() });
   if (can("sales")) watch(base + "/orders", v => { S.orders = list(v); all() });
