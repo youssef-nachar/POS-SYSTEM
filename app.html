@@ -1153,7 +1153,7 @@ tbody tr:nth-child(even){background:#fbfdff}
     <header class="bar"><span style="display:flex;align-items:center;gap:9px"><img src="icon-192.png" alt="" width="30" height="30" style="border-radius:8px;flex:none"><b id="topName"></b></span>
       <nav class="nav"><button data-p="home">🏠 Home</button><button data-p="pos" class="on">🛒 Sale</button><button
           data-p="products">📦 Products</button><button data-p="orders">📊 Sales</button><button data-p="expenses">💸
-          Expenses</button><button data-p="customers">👤 Customers</button><button data-p="requests">🔔 Orders <span
+          Expenses</button><button data-p="customers">👤 Customers</button><button data-p="suppliers">🚚 Suppliers</button><button data-p="requests">🔔 Orders <span
             id="reqN"></span></button><button data-p="settings">⚙️ Settings</button></nav>
       <span><span id="uEmail" style="font-size:12px"></span> <button class="lt" id="themeBtn"
           title="Dark / light mode">🌙</button> <button class="lt" id="logout">Sign out</button></span>
@@ -1293,6 +1293,23 @@ tbody tr:nth-child(even){background:#fbfdff}
       </div>
     </section>
 
+    <section id="p-suppliers" class="page hidden">
+      <div class="stats" id="spStats"></div>
+      <div class="panel"><h3>Add supplier</h3>
+        <form id="spForm" class="fg">
+          <div><label>Name</label><input id="spName" required maxlength="100"></div>
+          <div><label>Phone (with country code)</label><input id="spPhone" maxlength="30" placeholder="96170123456"></div>
+          <div><label>Note (optional)</label><input id="spNote" maxlength="200"></div>
+          <button class="grn">Add</button>
+        </form>
+      </div>
+      <div class="panel tw"><h3>Suppliers</h3>
+        <table><thead><tr><th>Supplier</th><th>Phone</th><th>We owe</th><th></th></tr></thead><tbody id="spTable"></tbody></table>
+      </div>
+      <div class="panel tw"><h3>Recent purchases</h3>
+        <table><thead><tr><th>Date</th><th>Supplier</th><th>Items</th><th>Total</th><th>Paid</th><th></th></tr></thead><tbody id="puTable"></tbody></table>
+      </div>
+    </section>
     <section id="p-customers" class="page hidden">
       <div class="stats" id="cStats"></div>
       <div class="panel">
