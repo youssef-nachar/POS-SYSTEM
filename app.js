@@ -101,7 +101,7 @@ onAuthStateChanged(auth, async u => {
   }
   menuReady = false; F = {}; applyNav(); const showApp = () => $("app").classList.remove("hidden"); setTimeout(() => auth.currentUser && showApp(), 4000); const first = document.querySelector(".nav button:not(.hidden)"); if (first) first.click(); logA("Signed in", "");
   watch(base + "/billing", v => { S.bill = v || null; F = (v && v.features) || {}; applyNav(); showApp(); rBill(); syncMenu() });
-  watch(base + "/settings", v => { S.set = { ...S.set, ...(v || {}) }; S.set.sym = safeSym(S.set.sym); if (me.owner && v) syncSettings(); $("topName").textContent = "🛍️ " + S.set.name; fillSet(); all(); if (me.owner && v) update(ref(db, "shopIndex/" + uid), { name: S.set.name, phone: S.set.phone || "", email: auth.currentUser?.email || "", lastSeen: Date.now() }).catch(() => { }) });
+  watch(base + "/settings", v => { S.set = { ...S.set, ...(v || {}) }; S.set.sym = safeSym(S.set.sym); if (me.owner && v) syncSettings(); $("topName").textContent = "" + S.set.name; fillSet(); all(); if (me.owner && v) update(ref(db, "shopIndex/" + uid), { name: S.set.name, phone: S.set.phone || "", email: auth.currentUser?.email || "", lastSeen: Date.now() }).catch(() => { }) });
   watch(base + "/products", v => { S.products = list(v); menuReady = true; all(); syncMenu() });
   if (can("sales")) watch(base + "/orders", v => { S.orders = list(v).map(applyReturns); all() });
   if (can("expenses") || can("sales")) watch(base + "/expenses", v => { S.expenses = list(v); all() });
