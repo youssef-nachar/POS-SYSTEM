@@ -1016,6 +1016,75 @@
       color: #14213d
     }
   </style>
+<style id="pro-style">
+/* ===== ShopPOS pro style layer (loads after the base styles) ===== */
+:root{--r:16px;--sh:0 1px 2px #0f172a0d,0 10px 30px -14px #0f172a2e;--g1:linear-gradient(135deg,#2563eb,#1d4ed8);--g2:linear-gradient(135deg,#22c55e,#16a34a)}
+html{scroll-behavior:smooth}
+::selection{background:#2563eb33}
+body{text-rendering:optimizeLegibility;font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px;border-radius:8px}
+*{scrollbar-width:thin;scrollbar-color:#94a3b8aa transparent}
+::placeholder{color:#94a3b8}
+/* buttons */
+.pri{background:var(--g1);box-shadow:0 6px 14px -8px #2563ebaa}
+.grn{background:var(--g2);box-shadow:0 6px 14px -8px #16a34aaa}
+.red{border:1px solid #fecaca}
+.lt{border:1px solid var(--line)}
+button:hover:not(:disabled){filter:none;box-shadow:0 8px 18px -10px #0f172a66}
+.lt:hover:not(:disabled){background:#e2e8f0}
+button:active:not(:disabled){transform:scale(.97)}
+[data-theme=dark] .lt{border-color:#26375a}
+[data-theme=dark] .lt:hover:not(:disabled){background:#26375a}
+[data-theme=dark] .red{border-color:#5b1d27}
+/* top bar and navigation */
+.bar{background:linear-gradient(135deg,#0f1b36,#14213d 55%,#1c3470)}
+#topName{letter-spacing:-.01em}
+.nav{border:1px solid #ffffff14}
+.nav button{border-radius:9px}
+.nav button.on{background:var(--g1);box-shadow:0 6px 14px -6px #2563ebcc}
+/* greeting banner, panels, stats */
+.hello{background:linear-gradient(135deg,#14213d,#1d4ed8);color:#fff;border-radius:18px;padding:18px 22px;box-shadow:var(--sh)}
+.hello p{color:#cbd5e1}
+.hello .lt{background:#ffffff22;color:#fff;border-color:#ffffff33}
+.panel>h3{display:flex;align-items:center;gap:8px}
+.panel>h3::before{content:"";width:4px;height:16px;border-radius:4px;background:linear-gradient(180deg,#06b6d4,#2563eb);flex:none}
+.stat{position:relative;overflow:hidden;border-top:0;background:linear-gradient(180deg,#fff,#f8fafc)}
+.stat::before{content:"";position:absolute;inset-inline:0;top:0;height:3px;background:var(--ac,#06b6d4)}
+.stat:nth-child(6n+1){--ac:#06b6d4}.stat:nth-child(6n+2){--ac:#2563eb}.stat:nth-child(6n+3){--ac:#16a34a}
+.stat:nth-child(6n+4){--ac:#f59e0b}.stat:nth-child(6n+5){--ac:#8b5cf6}.stat:nth-child(6n){--ac:#ec4899}
+.stat b{font-size:24px}
+[data-theme=dark] .stat{background:linear-gradient(180deg,#111a2e,#0f1930)}
+/* sale screen */
+.card{border-radius:16px}
+.card .em{width:62px;height:62px;margin:0 auto 6px;border-radius:18px;background:linear-gradient(135deg,#eff6ff,#ecfeff);display:grid;place-items:center;font-size:32px}
+[data-theme=dark] .card .em{background:linear-gradient(135deg,#16254a,#12304a)}
+.card:hover{border-color:#60a5fa}
+.card:has(.full:disabled){opacity:.55;filter:grayscale(.35)}
+.lay aside .panel{border-top:3px solid var(--pri)}
+.cats button{transition:.15s}
+.cats button:hover:not(.on){background:#dbe4f0}
+/* tables */
+.tw{max-height:72vh}
+th{position:sticky;top:0;z-index:1}
+tbody tr:nth-child(even){background:#fbfdff}
+[data-theme=dark] tbody tr:nth-child(even){background:#0d172b}
+/* windows and messages */
+.modal.open .mc{animation:pop .18s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+.mc{border-radius:20px}
+.toast{border-inline-start:4px solid var(--grn);font-weight:600;animation:tin .2s ease-out}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* phones: app-style bottom navigation */
+@media(max-width:600px){
+  body{padding-bottom:78px}
+  .nav{position:fixed;inset-inline:0;bottom:0;z-index:40;width:auto;border:0;border-top:1px solid #ffffff1f;border-radius:18px 18px 0 0;background:#0f1b36;padding:6px 6px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -8px 24px #0f172a40}
+  .nav button{flex:1 0 auto;font-size:11px;padding:8px 9px}
+  .lang{bottom:88px}
+  .toast{bottom:92px}
+  .hello{padding:14px 16px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
 </head>
 
 <body>
@@ -1131,7 +1200,7 @@
           <div><label>Cost</label><input id="pCost" type="number" min="0" step=".01" value="0"></div>
           <div><label>Stock</label><input id="pStock" type="number" min="0" step="1" value="0"></div>
           <div><label>Category</label><input id="pCat" maxlength="60"></div>
-          <div><label>Barcode (optional)</label><input id="pBar" maxlength="40"></div><button class="grn">Add</button>
+          <div><label>Barcode (optional)</label><input id="pBar" maxlength="40"></div><div><label>Expiry date (optional)</label><input id="pExp" type="date"></div><button class="grn">Add</button>
         </form>
       </div>
       <div class="panel tw">
