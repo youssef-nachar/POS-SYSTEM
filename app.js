@@ -101,16 +101,16 @@ onAuthStateChanged(auth, async u => {
   }
   menuReady = false; F = {}; applyNav(); const showApp = () => $("app").classList.remove("hidden"); setTimeout(() => auth.currentUser && showApp(), 4000); const first = document.querySelector(".nav button:not(.hidden)"); if (first) first.click(); logA("Signed in", "");
   watch(base + "/billing", v => { S.bill = v || null; F = (v && v.features) || {}; applyNav(); showApp(); rBill(); syncMenu() });
-  watch(base + "/settings", v => { S.set = { ...S.set, ...(v || {}) }; S.set.sym = safeSym(S.set.sym); if (me.owner && v) syncSettings(); $("topName").textContent = "" + S.set.name; fillSet(); all(); if (me.owner && v) update(ref(db, "shopIndex/" + uid), { name: S.set.name, phone: S.set.phone || "", email: auth.currentUser?.email || "", lastSeen: Date.now() }).catch(() => { }) });
+  watch(base + "/settings", v => { S.set = { ...S.set, ...(v || {}) }; S.set.sym = safeSym(S.set.sym); if (me.owner && v) syncSettings(); $("topName").textContent = "🛍️ " + S.set.name; fillSet(); all(); if (me.owner && v) update(ref(db, "shopIndex/" + uid), { name: S.set.name, phone: S.set.phone || "", email: auth.currentUser?.email || "", lastSeen: Date.now() }).catch(() => { }) });
   watch(base + "/products", v => { S.products = list(v); menuReady = true; all(); syncMenu() });
   if (can("sales")) watch(base + "/orders", v => { S.orders = list(v).map(applyReturns); all() });
   if (can("expenses") || can("sales")) watch(base + "/expenses", v => { S.expenses = list(v); all() });
   if (can("requests")) { let first = true, seen = 0; watch(base + "/requests", v => { S.requests = reqList(v); rReq(); if (!first && S.requests.length > seen) { beep(); toast("🔔 New customer order!") } seen = S.requests.length; first = false }) }
   if (can("customers") || can("pos")) { watch(base + "/customers", v => { S.customers = list(v); rCust() }); watch(base + "/ledger", v => { S.ledger = v || {}; rCust() }) }
   if (can("products")) { watch(base + "/suppliers", v => { S.suppliers = list(v); rSup() }); off.push(onValue(query(ref(db, base + "/purchases"), limitToLast(80)), sn => { S.purchases = list(sn.val()); rSup() }, () => { })); off.push(onValue(query(ref(db, base + "/spayments"), limitToLast(80)), sn => { S.spay = list(sn.val()) }, () => { })) }
-  if (me.owner || can("pos") || can("customers")) { watch(base + "/loyalty/config", v => { LOY = { on: !!(v && v.on), earn: Number(v && v.earn) || 0, value: Number(v && v.value) || 0, min: Number(v && v.min) || 0 }; $("lyBtn").classList.toggle("hidden", !me.owner); rCust() }); watch(base + "/points", v => { S.points = v || {}; rCust() }) }
+  if (me.owner || can("pos") || can("customers")) { watch(base + "/loyalty/config", v => { LOY = { on: !!(v && v.on), earn: Number(v && v.earn) || 0, value: Number(v && v.value) || 0, min: Number(v && v.min) || 0 }; $("lyBtn").classList.toggle("hidden", !me.owner); rCust() }); watch(base + "/points", v => { S.points = v || {}; all() }) }
   if (can("pos") || can("sales")) off.push(onValue(query(ref(db, base + "/shifts"), limitToLast(40)), sn => { S.shifts = list(sn.val()); S.myShift = S.shifts.find(x => x.status === "open" && x.by === (me.owner ? "Owner" : (me.name || "Staff"))) || null; shiftBtnUpd() }, () => { }));
-  if (me.owner) { watch(base + "/staff", v => { S.staff = list(v); rTeam() }); off.push(onValue(query(ref(db, base + "/audit"), limitToLast(150)), s => { S.audit = list(s.val()).reverse(); rAudit() }, x => toast(err(x), true))) }
+  if (me.owner) { watch(base + "/payroll", v => { S.payroll = list(v); rStaff() }); watch(base + "/staff", v => { S.staff = list(v); rTeam(); rStaff() }); off.push(onValue(query(ref(db, base + "/audit"), limitToLast(150)), s => { S.audit = list(s.val()).reverse(); rAudit() }, x => toast(err(x), true))) }
 });
 
 /* ---------- Public customer menu: only safe fields are copied (never cost, barcode or tax number) ---------- */
@@ -142,7 +142,7 @@ $("tForm").onsubmit = async ev => {
   if (!P.some(k => perms[k])) return toast("Choose at least one permission.", true); $("tBtn").disabled = true;
   try {
     const c = await createUserWithEmailAndPassword(auth2, email, pw); await updateProfile(c.user, { displayName: "S:" + uid }); const sid = c.user.uid; await signOut(auth2);
-    await set(ref(db, `${base}/staff/${sid}`), { name, email, active: true, perms, created: new Date().toISOString() }); ev.target.reset(); $("tBoxes").innerHTML = boxes("t-", { pos: true }); logA("Team member created", name + " (" + P.filter(k => perms[k]).map(k => PS[k]).join(", ") + ")"); toast("Team member created.")
+    await set(ref(db, `${base}/staff/${sid}`), { name, email, active: true, perms, created: new Date().toISOString(), ...(Number($("tSal").value) > 0 ? { salary: Number($("tSal").value) } : {}), ...($("tJob").value.trim() ? { jobTitle: $("tJob").value.trim() } : {}), ...($("tPh").value.trim() ? { phone: $("tPh").value.trim() } : {}) }); ev.target.reset(); $("tBoxes").innerHTML = boxes("t-", { pos: true }); logA("Team member created", name + " (" + P.filter(k => perms[k]).map(k => PS[k]).join(", ") + ")"); toast("Team member created.")
   }
   catch (x) { toast(err(x), true) } finally { $("tBtn").disabled = false }
 };
@@ -158,7 +158,7 @@ function rTeam() {
 if (!shopId) $("auth").classList.remove("hidden");
 
 /* ---------- POS ---------- */
-$("search").oninput = rProducts;
+$("search").oninput = debounce(() => { gridN = 60; rProducts() }, 140);
 $("search").addEventListener("keydown", ev => { if (ev.key !== "Enter") return; let q = $("search").value.trim().toLowerCase(), n = 1; const mq = q.match(/^(\d{1,3})\s*[*x×]\s*(.+)$/); if (mq) { n = +mq[1]; q = mq[2].trim() } if (!q) return; let p = S.products.find(x => x.barcode && String(x.barcode).toLowerCase() === q); if (!p) { const a = S.products.filter(x => String(x.name).toLowerCase().includes(q)); if (a.length === 1) p = a[0] } if (p) { for (let k = 0; k < n; k++) add(p.k); $("search").value = ""; rProducts() } else toast("No single matching product.", true) });
 addEventListener("keydown", ev => { if (shopId || $("app").classList.contains("hidden") || $("modal").classList.contains("open")) return; if (ev.key === "F2") { ev.preventDefault(); const b = document.querySelector('[data-p="pos"]:not(.hidden)'); if (b) { b.click(); $("search").focus() } } if (ev.key === "F9" && can("pos")) { ev.preventDefault(); $("checkBtn").click() } });
 $("holdBtn").onclick = () => { if (!S.cart.length) return toast("Cart is empty.", true); S.held.push({ cart: S.cart, disc: S.disc, t: new Date(), reqs: [...S.reqKeys] }); S.cart = []; S.disc = 0; rCart(); rHeld(); toast("Sale put on hold.") };
@@ -167,18 +167,20 @@ $("heldBtn").onclick = () => {
   if (!S.held.length) return toast("No held sales.", true); modal("<h3>Held sales</h3>" + S.held.map((h, i) => `<div class="row"><span>${esc(h.t.toLocaleTimeString())} · ${h.cart.reduce((a, x) => a + x.qty, 0)} items · ${m(h.cart.reduce((a, x) => a + x.price * x.qty, 0))}</span><button class="pri" data-rs="${i}">Resume</button></div>`).join(""));
   $("mBody").querySelectorAll("[data-rs]").forEach(b => b.onclick = () => { if (S.cart.length) return toast("Finish or hold the current sale first.", true); const h = S.held.splice(Number(b.dataset.rs), 1)[0]; S.cart = h.cart; S.disc = h.disc; S.reqKeys = new Set(h.reqs || []); rCart(); rHeld(); $("modal").classList.remove("open") })
 };
-function rCats() { const c = ["All", ...new Set(S.products.map(p => p.category).filter(Boolean))]; $("cats").innerHTML = c.map(x => `<button class="${S.cat === x ? "on" : ""}" data-c="${esc(x)}">${esc(x)}</button>`).join(""); $("cats").querySelectorAll("button").forEach(b => b.onclick = () => { S.cat = b.dataset.c; rCats(); rProducts() }) }
+function rCats() { const c = ["All", ...new Set(S.products.map(p => p.category).filter(Boolean))]; $("cats").innerHTML = c.map(x => `<button class="${S.cat === x ? "on" : ""}" data-c="${esc(x)}">${esc(x)}</button>`).join(""); $("cats").querySelectorAll("button").forEach(b => b.onclick = () => { S.cat = b.dataset.c; gridN = 60; rCats(); rProducts() }) }
 const FAV = new Set((() => { try { return JSON.parse(localStorage.getItem("favs") || "[]") } catch (_) { return [] } })());
 const saveFav = () => { try { localStorage.setItem("favs", JSON.stringify([...FAV].slice(-200))) } catch (_) { } };
 function rProducts() {
   const q = $("search").value.toLowerCase(), a = S.products.filter(p => (S.cat === "All" || p.category === S.cat) && String(p.name).toLowerCase().includes(q)).sort((x, y) => FAV.has(y.k) - FAV.has(x.k));
-  $("pGrid").innerHTML = a.map(p => { const ic = S.cart.find(x => x.id === p.k), n = Number(p.stock) || 0; return `<div class="card" style="position:relative"><button type="button" data-fav="${esc(p.k)}" aria-label="Favorite" style="position:absolute;top:6px;inset-inline-end:6px;background:none;border:0;font-size:18px;cursor:pointer;padding:0;line-height:1">${FAV.has(p.k) ? "⭐" : "☆"}</button>${ic ? `<span class="badge" style="position:absolute;top:6px;inset-inline-start:6px;background:#dcfce7;color:#166534">× ${ic.qty}</span>` : ""}<div class="em">${esc(p.emoji || "📦")}</div><b>${esc(p.name)}</b><div>${m(p.price)}</div><small class="mut" style="${n > 0 && n <= S.set.low ? "color:var(--red)" : ""}">Stock: ${n}</small>${expTag(p)}<button class="pri full" data-add="${esc(p.k)}" ${Number(p.stock) > 0 ? "" : "disabled"}>Add</button></div>` }).join("") || "<p class='mut'>No products.</p>";
+  $("pGrid").innerHTML = a.slice(0, gridN).map(p => { const ic = S.cart.find(x => x.id === p.k), n = Number(p.stock) || 0; return `<div class="card" style="position:relative"><button type="button" data-fav="${esc(p.k)}" aria-label="Favorite" style="position:absolute;top:6px;inset-inline-end:6px;background:none;border:0;font-size:18px;cursor:pointer;padding:0;line-height:1">${FAV.has(p.k) ? "⭐" : "☆"}</button><span class="badge cb" data-cb="${esc(p.k)}" style="position:absolute;top:6px;inset-inline-start:6px;background:#dcfce7;color:#166534;display:${ic ? "inline-block" : "none"}">× ${ic ? ic.qty : ""}</span><div class="em">${esc(p.emoji || "📦")}</div><b>${esc(p.name)}</b><div>${m(p.price)}</div><small class="mut" style="${n > 0 && n <= S.set.low ? "color:var(--red)" : ""}">Stock: ${n}</small>${expTag(p)}<button class="pri full" data-add="${esc(p.k)}" ${Number(p.stock) > 0 ? "" : "disabled"}>Add</button></div>` }).join("") || "<p class='mut'>No products.</p>";
   $("pGrid").querySelectorAll("[data-add]").forEach(b => b.onclick = () => add(b.dataset.add));
-  $("pGrid").querySelectorAll("[data-fav]").forEach(b => b.onclick = () => { FAV.has(b.dataset.fav) ? FAV.delete(b.dataset.fav) : FAV.add(b.dataset.fav); saveFav(); rProducts() })
+  $("pGrid").querySelectorAll("[data-fav]").forEach(b => b.onclick = () => { FAV.has(b.dataset.fav) ? FAV.delete(b.dataset.fav) : FAV.add(b.dataset.fav); saveFav(); rProducts() });
+  if (a.length > gridN) { const mo = document.createElement("div"); mo.style.cssText = "grid-column:1/-1;text-align:center;padding:10px"; mo.innerHTML = '<button class="lt"><span>Show more</span></button>'; $("pGrid").append(mo); mo.firstChild.onclick = () => { gridN += 60; rProducts() }; if ("IntersectionObserver" in window) new IntersectionObserver((es, ob) => { if (es[0].isIntersecting) { ob.disconnect(); gridN += 60; rProducts() } }, { rootMargin: "300px" }).observe(mo) }
+  syncBadges()
 }
 function add(id) { const p = S.products.find(x => x.k === id); if (!p) return; const i = S.cart.find(x => x.id === id); if ((i ? i.qty : 0) + 1 > Number(p.stock)) return toast("Not enough stock.", true); i ? i.qty++ : S.cart.push({ id, name: p.name, price: Number(p.price), cost: Number(p.cost) || 0, qty: 1 }); rCart() }
 const totals = () => { const s = S.cart.reduce((a, i) => a + i.price * i.qty, 0); return { s, t: Math.max(0, s - S.disc) } };
-function rCart() {
+function rCart0() {
   if (!S.cart.length && S.reqKeys.size) { S.reqKeys.clear(); rReq() }
   const { s, t } = totals(); $("cart").innerHTML = S.cart.map(i => `<div class="row"><div><b>${esc(i.name)}</b><div class="mut">${m(i.price)} × ${i.qty}</div></div><div class="q"><button data-d="${esc(i.id)}">−</button><b>${i.qty}</b><button data-u="${esc(i.id)}">+</button></div></div>`).join("") || "<p class='mut'>Cart is empty.</p>";
   $("cart").querySelectorAll("[data-d]").forEach(b => b.onclick = () => { const i = S.cart.find(x => x.id === b.dataset.d); if (--i.qty <= 0) S.cart = S.cart.filter(x => x !== i); rCart() });
@@ -190,6 +192,7 @@ $("checkBtn").onclick = () => {
   if (!S.cart.length) return toast("Cart is empty.", true); const { t } = totals(); modal(`<h2>Confirm sale</h2><h1 id="ckT">${m(t)}</h1><p class="mut" id="ckT2">${m2(t)}</p><label>Payment</label><select id="pay"><option value="Cash">Cash</option><option value="Card">Card</option><option value="Split">Split (Cash + Card)</option><option value="Other">Other</option><option value="Credit">Credit (pay later)</option></select>${lyHTML()}<div id="credBox" class="hidden"><label>Customer</label><select id="cSel">${S.customers.map(c => `<option value="${esc(c.k)}">${esc(c.name)} — ${m(bal(c.k))}</option>`).join("")}<option value="__new">➕ New customer…</option></select><div id="newC" class="hidden"><label>Customer name</label><input id="ncName" maxlength="60"><label>Phone (with country code)</label><input id="ncPhone" maxlength="30"></div></div><div id="splitBox" class="hidden"><label>Paid by card</label><input id="cardIn" type="number" min="0" step="any"><div class="row"><span class="mut">Cash part</span><b id="cashPart">—</b></div></div><div id="cashBox"><label>Cash received (optional)</label><input id="rcv" type="number" min="0" step="any"><div class="row"><span class="mut">Change due</span><b id="chg">—</b></div></div><button class="grn full" id="ok">Confirm sale</button>`);
   const upd = () => { const ly0 = lyRed(), t0 = Math.max(0, totals().t - ly0.val), r = Number($("rcv").value); lyUi(ly0, t0); $("cashBox").classList.toggle("hidden", $("pay").value !== "Cash"); $("splitBox").classList.toggle("hidden", $("pay").value !== "Split"); { const cd = Math.min(Math.max(Number($("cardIn").value) || 0, 0), t0); $("cashPart").textContent = $("pay").value === "Split" && cd > 0 ? m(t0 - cd) : "—" } $("credBox").classList.toggle("hidden", $("pay").value !== "Credit"); $("newC").classList.toggle("hidden", $("cSel").value !== "__new"); $("chg").textContent = r > 0 ? (r >= t0 ? m(r - t0) : "Short by " + m(t0 - r)) : "—" }; $("rcv").oninput = $("cardIn").oninput = $("pay").onchange = $("cSel").onchange = upd; if ($("lySel")) $("lySel").onchange = $("lyUse").oninput = upd;
   $("ok").onclick = async () => {
+    if (!NET) return toast("You are offline. Reconnect to complete the sale.", true);
     $("ok").disabled = true; try {
       const { s, t: tg } = totals(), ly = lyRed(), t = Math.max(0, tg - ly.val), u = {}; for (const i of S.cart) { const p = S.products.find(x => x.k === i.id); if (!p || Number(p.stock) < i.qty) throw Error("Insufficient stock: " + i.name); u[`${base}/products/${p.k}/stock`] = Number(p.stock) - i.qty }
       const k = push(ref(db, base + "/orders")).key, rid = "R-" + Date.now().toString().slice(-6), pm = $("pay").value, by = me.owner ? "Owner" : (me.name || "Staff"); let cid = "", cname = ""; const cardV = pm === "Split" ? Math.round((Number($("cardIn").value) || 0) * 100) / 100 : 0; if (pm === "Split" && !(cardV > 0 && cardV < t)) throw Error("Enter a card amount between 0 and the total.");
@@ -211,8 +214,8 @@ $("pForm").onsubmit = async ev => {
   ev.preventDefault(); const n = $("pName").value.trim(), pr = Number($("pPrice").value), st = Number($("pStock").value); if (!n || !(pr > 0) || !Number.isInteger(st) || st < 0) return toast("Check product details.", true);
   try { await set(push(ref(db, base + "/products")), { name: n, price: pr, cost: Number($("pCost").value) || 0, stock: st, category: $("pCat").value.trim() || "General", emoji: $("pEmoji").value.trim() || "📦", barcode: $("pBar").value.trim(), ...($("pExp").value ? { expiry: $("pExp").value } : {}) }); ev.target.reset(); $("pStock").value = 0; $("pCost").value = 0; logA("Product added", n); toast("Product added.") } catch (x) { toast(err(x), true) }
 };
-function rPTable() {
-  $("pTable").innerHTML = S.products.map(p => `<tr><td>${esc(p.emoji || "📦")} ${esc(p.name)}${p.barcode ? `<div class="mut" style="font-size:11px">▮ ${esc(p.barcode)}</div>` : ""}${expBadge(p)}</td><td>${esc(p.category)}</td><td>${m(p.price)}</td><td>${m(p.cost)}${Number(p.cost) > 0 && Number(p.price) > 0 ? `<div class="mut" style="font-size:11px">Margin <b style="color:${(p.price - p.cost) / p.price < .1 ? "var(--red)" : "inherit"}">${Math.round((p.price - p.cost) / p.price * 100)}%</b></div>` : ""}</td><td>${stk(p)} <button class="lt" data-st="${esc(p.k)}">Edit</button></td><td><button class="lt" data-ed="${esc(p.k)}">Edit</button> <button class="red" data-del="${esc(p.k)}">Delete</button></td></tr>`).join("") || '<tr><td colspan="6" class="mut">No products yet.</td></tr>';
+function rPTable0() {
+  $("pTable").innerHTML = S.products.slice(0, ptN).map(p => `<tr><td>${esc(p.emoji || "📦")} ${esc(p.name)}${p.barcode ? `<div class="mut" style="font-size:11px">▮ ${esc(p.barcode)}</div>` : ""}${expBadge(p)}</td><td>${esc(p.category)}</td><td>${m(p.price)}</td><td>${m(p.cost)}${Number(p.cost) > 0 && Number(p.price) > 0 ? `<div class="mut" style="font-size:11px">Margin <b style="color:${(p.price - p.cost) / p.price < .1 ? "var(--red)" : "inherit"}">${Math.round((p.price - p.cost) / p.price * 100)}%</b></div>` : ""}</td><td>${stk(p)} <button class="lt" data-st="${esc(p.k)}">Edit</button></td><td><button class="lt" data-ed="${esc(p.k)}">Edit</button> <button class="red" data-del="${esc(p.k)}">Delete</button></td></tr>`).join("") || '<tr><td colspan="6" class="mut">No products yet.</td></tr>';
   $("pTable").querySelectorAll("[data-st]").forEach(b => b.onclick = async () => { const v = pq("New stock quantity:"); if (v === null) return; const n = Number(v); if (!Number.isInteger(n) || n < 0) return toast("Invalid quantity.", true); try { await set(ref(db, `${base}/products/${b.dataset.st}/stock`), n); logA("Stock changed", (S.products.find(x => x.k === b.dataset.st)?.name || "") + " → " + n) } catch (x) { toast(err(x), true) } });
   $("pTable").querySelectorAll("[data-ed]").forEach(b => b.onclick = () => editProduct(b.dataset.ed));
   $("pTable").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { if (!cf("Delete this product?")) return; try { const pd = S.products.find(x => x.k === b.dataset.del); await remove(ref(db, `${base}/products/${b.dataset.del}`)); logA("Product deleted", pd?.name || ""); S.cart = S.cart.filter(i => i.id !== b.dataset.del); rCart() } catch (x) { toast(err(x), true) } })
@@ -222,13 +225,13 @@ function rPTable() {
 const dt = v => { const d = new Date(v); return isNaN(d) ? null : d };
 function bounds() { const p = $("fP").value, n = new Date(), s = new Date(n.getFullYear(), n.getMonth(), n.getDate()); let f = null; if (p === "today") f = s; else if (p === "7" || p === "30") { f = new Date(s); f.setDate(f.getDate() - Number(p) + 1) } else if (p === "month") f = new Date(n.getFullYear(), n.getMonth(), 1); return f }
 let shown = [];
-function rOrders() {
+function rOrders0() {
   const q = $("fQ").value.trim().toLowerCase(), pay = $("fPay").value, f = bounds();
   shown = S.orders.filter(o => { const d = dt(o.date); return (pay === "all" || o.paymentMethod === pay) && (!f || (d && d >= f)) && (!q || [o.id, ...(o.items || []).map(i => i.name)].join(" ").toLowerCase().includes(q)) }).sort((a, b) => (dt(b.date) || 0) - (dt(a.date) || 0));
   const ok = shown.filter(o => !o.voided), rev = ok.reduce((s, o) => s + Number(o.total || 0), 0), cost = ok.reduce((s, o) => s + Number(o.cost || 0), 0), ex = S.expenses.filter(x => { const d = dt(x.date); return !f || (d && d >= f) }).reduce((s, x) => s + Number(x.amount || 0), 0), pr = rev - cost - ex;
   const pm = {}; ok.forEach(o => addPay(pm, o)); const st = [["Net sales", m(rev)], ["Receipts", ok.length], ["Product cost", m(cost)], ["Expenses", m(ex)], ["Estimated profit", `<span style="color:${pr >= 0 ? "var(--grn)" : "var(--red)"}">${m(pr)}</span>`], ["Average receipt", m(ok.length ? rev / ok.length : 0)], ["Cash sales", m(pm.Cash || 0)], ["Card sales", m(pm.Card || 0)]];
   $("stats").innerHTML = st.map(([a, b]) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`).join("");
-  $("oTable").innerHTML = shown.map(o => { const it = o.items || [], d = dt(o.date); return `<tr><td><b>${esc(o.id || o.k)}</b>${o.voided ? ' <span class="badge" style="background:#fee2e2;color:#b91c1c">VOIDED</span>' : ""}</td><td>${d ? esc(d.toLocaleString()) : "—"}</td><td>${it.map(i => esc(i.name) + " ×" + (Number(i.qty) || 0)).join(", ")}</td><td>${m(o.discount)}</td><td><b>${m(o.total)}</b></td><td><span class="badge">${esc(o.paymentMethod || "?")}</span></td><td><button class="lt" data-r="${esc(o.k)}">Details</button></td></tr>` }).join("") || '<tr><td colspan="7" class="mut">No sales match.</td></tr>';
+  $("oTable").innerHTML = shown.slice(0, ordN).map(o => { const it = o.items || [], d = dt(o.date); return `<tr><td><b>${esc(o.id || o.k)}</b>${o.voided ? ' <span class="badge" style="background:#fee2e2;color:#b91c1c">VOIDED</span>' : ""}</td><td>${d ? esc(d.toLocaleString()) : "—"}</td><td>${it.map(i => esc(i.name) + " ×" + (Number(i.qty) || 0)).join(", ")}</td><td>${m(o.discount)}</td><td><b>${m(o.total)}</b></td><td><span class="badge">${esc(o.paymentMethod || "?")}</span></td><td><button class="lt" data-r="${esc(o.k)}">Details</button></td></tr>` }).join("") || '<tr><td colspan="7" class="mut">No sales match.</td></tr>';
   $("oTable").querySelectorAll("[data-r]").forEach(b => b.onclick = () => { const o = S.orders.find(x => x.k === b.dataset.r); modal(invHTML(o) + '<button class="pri full" id="prR">🖨️ Print invoice</button><button class="lt full" id="waR">💬 Share on WhatsApp</button><select id="paperSel" style="width:100%;margin-top:8px"><option value="80">Receipt 80 mm</option><option value="58">Receipt 58 mm</option><option value="a4">A4 page</option></select>' + (me.owner && !o.voided && (o.items || []).length ? '<button class="lt full" id="rtR">↩ Partial return</button>' : "") + (me.owner && !o.voided ? '<button class="red full" id="vdR">↩️ Void sale</button>' : "") + (o.voided ? '<p class="mut"><b>VOIDED</b></p>' : "")); $("prR").onclick = () => printR(o); $("waR").onclick = () => shareWA(o); initPaper(); if ($("vdR")) $("vdR").onclick = () => voidSale(o); if ($("rtR")) $("rtR").onclick = () => returnModal(o) })
 }
 ["fQ", "fP", "fPay"].forEach(i => $(i).addEventListener(i === "fQ" ? "input" : "change", rOrders));
@@ -319,7 +322,7 @@ function printZ(tod) {
   const ex = S.expenses.filter(e => { const d = dt(e.date); return d && dayK(d) === dayK(new Date()) }).reduce((t, e) => t + Number(e.amount || 0), 0);
   wr(w, `<html><head><title>Daily report</title><style>${INV_CSS}${paperCSS()}</style></head><body><div class="inv"><div class="hd"><div><h2>${esc(S.set.name)}</h2><div>${esc(new Date().toLocaleDateString())}</div></div><div class="ti"><b>DAILY REPORT</b></div></div><div class="s"><span>Receipts</span><span>${tod.length}</span></div><div class="s"><span>Discounts given</span><span>${m(sm(o => o.discount))}</span></div><div class="s"><span>Expenses today</span><span>${m(ex)}</span></div>${Object.entries(pay).map(([k, v]) => `<div class="s"><span>${esc(k)}</span><span>${m(v)}</span></div>`).join("")}<div class="s g"><span>NET SALES</span><span>${m(sm(o => o.total))}</span></div><table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Amount</th></tr></thead><tbody>${Object.entries(it).map(([n, t]) => `<tr><td>${esc(n)}</td><td class="n">${t.q}</td><td class="n">${m(t.v)}</td></tr>`).join("")}</tbody></table><div class="ft">Printed ${esc(new Date().toLocaleString())}</div></div></body></html>`); w.document.close()
 }
-function all() { rHome(); rCust(); rCats(); rProducts(); rCart(); rPTable(); rOrders(); rExp(); rReq() }
+function all0() { rHome(); rCust(); rCats(); rProducts(); rCart(); rPTable(); rOrders(); rExp(); rReq() }
 
 /* ---------- Customers & credit ledger ---------- */
 const bal = cid => Object.values(S.ledger[cid] || {}).reduce((t, e) => t + (e.type === "payment" || e.type === "void" ? -1 : 1) * Number(e.amount || 0), 0);
@@ -330,10 +333,10 @@ function statHTML(c) {
   const rows = E.map(e => { const dr = e.type === "charge" ? Number(e.amount) : 0, cr = e.type !== "charge" ? Number(e.amount) : 0, d = dt(e.date); run += dr - cr; return `<tr><td>${esc(d ? d.toLocaleDateString() : "—")}</td><td>${e.type === "charge" ? "Sale " + esc(e.orderId || "") : e.type === "void" ? "Sale voided " + esc(e.orderId || "") : "Payment received" + (e.note ? " · " + esc(e.note) : "")}</td><td class="n">${dr ? m(dr) : ""}</td><td class="n">${cr ? m(cr) : ""}</td><td class="n">${m(run)}</td></tr>` }).join("");
   return `<div class="inv"><div class="hd"><div><h2>${esc(S.set.name)}</h2><div>${esc(S.set.phone || "")}</div></div><div class="ti"><b>STATEMENT</b><div>${esc(new Date().toLocaleDateString())}</div></div></div><div class="mt"><div><small>Customer</small>${esc(c.name)}</div><div><small>Phone</small>${esc(c.phone || "—")}</div></div><table><thead><tr><th>Date</th><th>Description</th><th class="n">Charges</th><th class="n">Payments</th><th class="n">Balance</th></tr></thead><tbody>${rows || '<tr><td colspan="5">No activity yet.</td></tr>'}</tbody></table><div class="s g"><span>BALANCE OWED</span><span>${m(run)}</span></div></div>`
 }
-function rCust() {
+function rCust0() {
   const q = $("cuSearch").value.trim().toLowerCase(), L = S.customers.map(c => ({ c, b: bal(c.k) })), owing = L.filter(x => x.b > .005);
   $("cStats").innerHTML = [["Total owed to you", m(owing.reduce((t, x) => t + x.b, 0))], ["Customers owing", owing.length], ["Customers", S.customers.length]].map(([a, b]) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`).join("");
-  $("cuTable").innerHTML = L.filter(x => !q || (x.c.name + " " + (x.c.phone || "")).toLowerCase().includes(q)).sort((a, b) => b.b - a.b).map(({ c, b }) => `<tr><td><b>${esc(c.name)}</b>${LOY.on ? ` <span class="badge">⭐ ${ptsOf(c.k)}</span>` : ""}</td><td>${esc(c.phone || "—")}</td><td><b style="color:${b > .005 ? "var(--red)" : "var(--grn)"}">${m(b)}</b></td><td>${Number(c.limit) > 0 ? m(c.limit) : "—"}</td><td><button class="grn" data-cp="${esc(c.k)}">💵 Receive payment</button> <button class="lt" data-cs="${esc(c.k)}">Statement</button> ${me.owner && LOY.on ? `<button class="lt" data-cy="${esc(c.k)}">⭐ Points</button> ` : ""}<button class="lt" data-ce="${esc(c.k)}">Edit</button>${c.phone && b > .005 ? ` <button class="lt" data-cw="${esc(c.k)}">💬 Remind</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="5" class="mut">No customers yet.</td></tr>';
+  $("cuTable").innerHTML = L.filter(x => !q || (x.c.name + " " + (x.c.phone || "")).toLowerCase().includes(q)).sort((a, b) => b.b - a.b).slice(0, cuN).map(({ c, b }) => `<tr><td><b>${esc(c.name)}</b>${LOY.on ? ` <span class="badge">⭐ ${ptsOf(c.k)}</span>` : ""}</td><td>${esc(c.phone || "—")}</td><td><b style="color:${b > .005 ? "var(--red)" : "var(--grn)"}">${m(b)}</b></td><td>${Number(c.limit) > 0 ? m(c.limit) : "—"}</td><td><button class="grn" data-cp="${esc(c.k)}">💵 Receive payment</button> <button class="lt" data-cs="${esc(c.k)}">Statement</button> ${me.owner && LOY.on ? `<button class="lt" data-cy="${esc(c.k)}">⭐ Points</button> ` : ""}<button class="lt" data-ce="${esc(c.k)}">Edit</button>${c.phone && b > .005 ? ` <button class="lt" data-cw="${esc(c.k)}">💬 Remind</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="5" class="mut">No customers yet.</td></tr>';
   const g = k => S.customers.find(x => x.k === k), T = $("cuTable");
   T.querySelectorAll("[data-cp]").forEach(b => b.onclick = () => {
     const c = g(b.dataset.cp), x = bal(c.k); modal(`<h3>Receive payment · ${esc(c.name)}</h3><p class="mut">Balance: ${m(x)}</p><label>Amount</label><input id="pyA" type="number" min=".01" step="any" value="${x > 0 ? x.toFixed(2) : ""}"><label>Note (optional)</label><input id="pyN" maxlength="80"><button class="grn full" id="pyOk">Save payment</button>`);
@@ -402,6 +405,54 @@ async function voidSale(o) {
 
 /* ---------- Arabic / English (RTL) ---------- */
 const AR = Object.fromEntries(`Sign in|تسجيل الدخول
+👥 Staff|👥 الموظفون
+Team, salaries and access in one place.|الفريق والرواتب والصلاحيات في مكان واحد.
+➕ Add team member|➕ إضافة موظف
+Payroll history|سجل الرواتب
+Employee|الموظف
+Type|النوع
+Month|الشهر
+Job title|المسمى الوظيفي
+Monthly salary|الراتب الشهري
+Salary|الراتب
+Remaining|المتبقي
+Active|نشط
+Disabled|معطّل
+💵 Pay salary|💵 صرف راتب
+🧾 Payslip|🧾 قسيمة الراتب
+✏️ Edit|✏️ تعديل
+🔑 Access|🔑 الصلاحيات
+⏸ Disable|⏸ تعطيل
+▶ Enable|▶ تفعيل
+🔄 Reset password|🔄 إعادة تعيين كلمة المرور
+🗑 Remove|🗑 حذف الموظف
+Active staff|الموظفون النشطون
+Monthly payroll|إجمالي الرواتب الشهرية
+Paid this month|المدفوع هذا الشهر
+Still to pay|المتبقي للدفع
+💡 Salaries you pay here are added to Expenses (category Salaries) automatically, so they reduce your profit.|💡 الرواتب التي تصرفها من هنا تُضاف تلقائياً إلى المصاريف (فئة الرواتب) فتُخصم من أرباحك.
+Salary payment|دفعة راتب
+Advance|سلفة
+Bonus|مكافأة
+Deduction (no cash)|خصم (بدون نقد)
+Deduction|خصم
+Deductions|الخصومات
+Recorded in Expenses (Salaries).|يُسجَّل في المصاريف (الرواتب).
+No cash is paid: it reduces the salary due.|لا يُدفع نقد: يُخفّض الراتب المستحق.
+The amount exceeds the remaining salary. Continue?|المبلغ أكبر من المتبقي من الراتب. متابعة؟
+Details saved.|تم حفظ البيانات.
+Delete this payment? Its expense entry will be removed too.|حذف هذه الدفعة؟ سيُحذف قيدها في المصاريف أيضاً.
+Add your first team member to start tracking salaries.|أضف أول موظف لتبدأ بتتبع الرواتب.
+PAYSLIP|قسيمة راتب
+Base salary|الراتب الأساسي
+Net paid|صافي المدفوع
+Employee signature|توقيع الموظف
+Manager signature|توقيع المدير
+🖨 Print|🖨 طباعة
+No payments this month.|لا توجد دفعات في هذا الشهر.
+Show more|عرض المزيد
+⚠ Offline — reconnecting…|⚠ لا يوجد اتصال — جارٍ إعادة الاتصال…
+You are offline. Reconnect to complete the sale.|أنت غير متصل. أعد الاتصال لإتمام البيع.
 🚚 Suppliers|🚚 الموردون
 Add supplier|إضافة مورّد
 Suppliers|الموردون
@@ -933,7 +984,7 @@ $("scBtn").onclick = () => {
 if (![...$("fPay").options].some(o => o.value === "Split")) $("fPay").add(new Option("Split", "Split"));
 
 /* Keep the "× qty" badges on the product cards in sync with the cart */
-{ const rc = rCart; rCart = function () { rc(); rProducts() } }
+
 
 /* ---------- Partial returns (owner): returns are stored on the order; reports see the net order ---------- */
 function applyReturns(o) {
@@ -984,15 +1035,9 @@ const GUIDE = [
   { id: "requests", ic: "🔔", tab: "requests", perm: "requests",
     en: { t: "Orders from your customers", i: "Let customers send you orders from their phones.", s: ["In ⚙️ Settings turn on Accept customer orders, then copy the Menu link: share it or turn it into a QR code.", "New orders ring 🔔 in the 🔔 Orders tab.", "Press 'To cart': the order turns green and cannot be added twice.", "Finish it at Checkout and it leaves the list automatically."], tip: "If you empty the cart without selling, the order goes back to normal." },
     ar: { t: "طلبات الزبائن", i: "اترك زبائنك يرسلون طلباتهم من هواتفهم.", s: ["في ⚙️ الإعدادات فعّل «استقبال طلبات الزبائن» ثم انسخ «رابط القائمة» وشاركه أو حوّله إلى QR.", "تصلك الطلبات الجديدة مع تنبيه 🔔 في تبويب 🔔 الطلبات.", "اضغط زر «To cart» (إلى السلة) فيتحول الطلب إلى الأخضر ولا يمكن إضافته مرتين.", "أتمم البيع من «الدفع» فيختفي الطلب من القائمة تلقائياً."], tip: "إذا أفرغت السلة دون بيع يعود الطلب إلى حالته العادية." } },
-  { id: "team", ic: "👥", tab: "settings", perm: "owner",
-    en: { t: "Team and security", i: "Give each person only what they need.", s: ["⚙️ Settings → 👥 Team &amp; permissions → Add a team member: full name, login email, password (min 8) and a Role preset.", "Tick only the pages each person needs; a cashier with Sale only sees nothing else.", "🧾 Activity log records who did what and when.", "Closing the browser tab signs you out automatically."], tip: "Give every employee the fewest permissions possible." },
-    ar: { t: "الفريق والأمان", i: "امنح كل شخص ما يحتاجه فقط.", s: ["⚙️ الإعدادات ← 👥 الفريق والصلاحيات ← «إضافة عضو فريق»: الاسم الكامل وبريد الدخول وكلمة المرور (8 أحرف على الأقل) و«الدور الجاهز».", "حدّد الصلاحيات التي يحتاجها كل شخص فقط؛ فالكاشير الذي لديه صلاحية البيع وحدها لا يرى أي صفحة أخرى.", "«🧾 سجل النشاط» يسجّل من فعل ماذا ومتى.", "إغلاق تبويب المتصفح يسجّل الخروج تلقائياً."], tip: "امنح كل موظف أقل الصلاحيات الممكنة." } },
-  { id: "suppliers", ic: "🚚", tab: "suppliers", perm: "products",
-    en: { t: "Suppliers and purchases", i: "Record the goods you buy and what you owe.", s: ["Open 🚚 Suppliers and add each supplier: name, phone and an optional note.", "When goods arrive press 📦 Receive goods: pick the products, quantities and unit cost, and enter what you paid now.", "Stock increases automatically and each product's cost is updated to the weighted average of the old and new stock.", "Anything unpaid is added to We owe. Press 💵 Pay when you settle, and Statement to review the history."], tip: "Use 🧾 Reorder list to know what to buy, then record it here when it arrives." },
-    ar: { t: "الموردون والمشتريات", i: "سجّل البضاعة التي تشتريها وما عليك للموردين.", s: ["افتح 🚚 الموردون وأضف كل مورّد: الاسم والهاتف وملاحظة اختيارية.", "عند وصول البضاعة اضغط 📦 استلام بضاعة: اختر المنتجات والكميات وتكلفة الوحدة وأدخل ما دفعته الآن.", "يزيد المخزون تلقائياً وتتحدّث تكلفة كل منتج إلى المتوسط المرجّح بين المخزون القديم والجديد.", "ما لم تدفعه يُضاف إلى «المستحق للمورّد». اضغط 💵 تسديد عندما تسدّد، و«كشف الحساب» لمراجعة السجل."], tip: "استخدم 🧾 قائمة إعادة الطلب لتعرف ما تشتريه، ثم سجّله هنا عند وصوله." } },
-  { id: "loyalty", ic: "⭐", tab: "customers", perm: "customers",
-    en: { t: "Loyalty points", i: "Reward returning customers and bring them back.", s: ["Owner: open 👤 Customers → ⭐ Loyalty program, enable it and set the points earned per 1 spent, the value of 1 point and the minimum points to redeem.", "At Checkout choose the ⭐ Loyalty customer: they earn points on this sale automatically.", "To redeem, enter the points to use: their value is deducted from the total.", "Points appear next to each customer's name. Voiding a sale reverses its points, and the owner can correct a balance with ⭐ Points."], tip: "Receipts show the points earned and redeemed." },
-    ar: { t: "نقاط الولاء", i: "كافئ زبائنك الدائمين وشجّعهم على العودة.", s: ["المالك: افتح 👤 الزبائن ← ⭐ برنامج الولاء وفعّله وحدّد النقاط المكتسبة لكل 1 يُنفق وقيمة النقطة والحد الأدنى للاستبدال.", "عند «الدفع» اختر «⭐ زبون الولاء» فيكسب نقاطاً على هذه العملية تلقائياً.", "للاستبدال أدخل النقاط المراد استخدامها فتُخصم قيمتها من الإجمالي.", "تظهر النقاط بجانب اسم كل زبون. إلغاء البيع يعكس نقاطه، ويستطيع المالك تصحيح الرصيد بزر ⭐ النقاط."], tip: "تعرض الفاتورة النقاط المكتسبة والمستبدلة." } },
+  { id: "staff", ic: "👥", tab: "staff", perm: "owner",
+    en: { t: "Staff and payroll", i: "Your team, their salaries and what each person can access.", s: ["Open 👥 Staff and press ➕ Add team member: name, login email, password (min 8), job title, phone and monthly salary, then tick the pages they may use.", "Each card shows the salary, what was paid this month and what remains. Use ‹ › to change the month.", "Press 💵 Pay salary to record a salary payment, an advance, a bonus or a deduction. Payments are added to Expenses (category Salaries) automatically, so they reduce your profit.", "Press 🧾 Payslip to print it or send it by WhatsApp. ✏️ Edit changes the salary and details, 🔑 Access changes permissions, and ⋯ disables the member, resets the password or removes them.", "The 🧾 Activity log in Settings records who did what and when. Closing the browser tab signs everyone out automatically."], tip: "A salary is recorded as an expense on the day you pay it, not on the day it is due." },
+    ar: { t: "الموظفون والرواتب", i: "فريقك ورواتبهم وما يستطيع كل شخص الوصول إليه.", s: ["افتح 👥 الموظفون واضغط ➕ إضافة موظف: الاسم وبريد الدخول وكلمة المرور (8 أحرف على الأقل) والمسمى الوظيفي والهاتف والراتب الشهري، ثم حدّد الصفحات المسموحة له.", "تعرض كل بطاقة الراتب وما دُفع هذا الشهر وما تبقّى. استخدم ‹ › لتغيير الشهر.", "اضغط 💵 صرف راتب لتسجيل دفعة راتب أو سلفة أو مكافأة أو خصم. تُضاف الدفعات تلقائياً إلى المصاريف (فئة الرواتب) فتُخصم من أرباحك.", "اضغط 🧾 قسيمة الراتب لطباعتها أو إرسالها عبر واتساب. ✏️ تعديل يغيّر الراتب والبيانات، و🔑 الصلاحيات تغيّر ما يستطيع فعله، و⋯ لتعطيل الموظف أو إعادة تعيين كلمة المرور أو حذفه.", "«🧾 سجل النشاط» في الإعدادات يسجّل من فعل ماذا ومتى. إغلاق تبويب المتصفح يسجّل خروج الجميع تلقائياً."], tip: "يُسجَّل الراتب مصروفاً في يوم صرفه وليس في يوم استحقاقه." } },
   { id: "tips", ic: "⚡", tab: "", perm: "",
     en: { t: "Shortcuts and tips", i: "Small things that save time every day.", s: ["🌐 switches between Arabic and English; 🌙 switches dark mode.", "To install the app, use your browser menu → Add to Home screen.", "Favourites and paper size are saved separately on each device."], tip: "Reopen this guide any time from the 📖 button at the top." },
     ar: { t: "نصائح واختصارات", i: "أشياء صغيرة توفّر عليك الوقت كل يوم.", s: ["🌐 يبدّل بين العربية والإنجليزية، و🌙 يبدّل الوضع الداكن.", "لتثبيت التطبيق: من قائمة المتصفح اختر «إضافة إلى الشاشة الرئيسية».", "المفضلة وحجم الورق يُحفظان على كل جهاز على حدة."], tip: "افتح هذا الدليل متى شئت من زر 📖 في الأعلى." } }
@@ -1077,7 +1122,7 @@ function expTag(p) { if (!p.expiry) return ""; const d = expDays(p); return d > 
    Suppliers & purchases  +  Loyalty points
    ===================================================================== */
 NAVP.suppliers = "products";
-let LOY = { on: false, earn: 0, value: 0, min: 0 };
+var LOY = { on: false, earn: 0, value: 0, min: 0 };
 const ptsOf = id => Number((S.points || {})[id]) || 0, rd2 = x => Math.round(x * 100) / 100, byName = () => me.owner ? "Owner" : (me.name || "Staff");
 
 /* ---- loyalty: checkout helpers ---- */
@@ -1154,4 +1199,99 @@ function supStmt(sid) {
 function purView(pk) {
   const p = (S.purchases || []).find(x => x.k === pk); if (!p) return;
   modal(`<h3>${esc(p.supplierName)}</h3><p class="mut">${esc((dt(p.date) || new Date()).toLocaleString())} · ${esc(p.by || "")}</p><table style="min-width:0"><thead><tr><th>Item</th><th>Qty</th><th>Unit cost</th><th>Total</th></tr></thead><tbody>${Object.values(p.items || {}).map(i => `<tr><td>${esc(i.name)}</td><td>${Number(i.qty)}</td><td>${m(i.cost)}</td><td>${m(rd2(i.qty * i.cost))}</td></tr>`).join("")}</tbody></table><div class="row"><b>Total</b><b>${m(p.total)}</b></div><div class="row"><span class="mut">Paid</span><b>${m(p.paid)}</b></div>`)
+}
+
+/* =====================================================================
+   Performance & resilience layer: built for long shifts, big catalogues and busy counters
+   ===================================================================== */
+var gridN = 60, ptN = 150, ordN = 200, cuN = 200, NET = true;
+function debounce(f, ms) { let t = 0; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms) } }
+function syncBadges() { const q = new Map(S.cart.map(i => [i.id, i.qty])); document.querySelectorAll("#pGrid [data-cb]").forEach(b => { const n = q.get(b.dataset.cb); b.style.display = n ? "inline-block" : "none"; if (n) b.textContent = "× " + n }) }
+function rCart() { rCart0(); syncBadges() }
+function moreRow(id, tb, total, lim, bump, redo) { if (total <= lim || tb.rows.length < lim) return; tb.insertAdjacentHTML("beforeend", `<tr><td colspan="9" style="text-align:center"><button class="lt" id="${id}"><span>Show more</span></button></td></tr>`); $(id).onclick = () => { bump(); redo() } }
+function rPTable() { rPTable0(); moreRow("ptMore", $("pTable"), S.products.length, ptN, () => ptN += 150, rPTable) }
+function rOrders() { rOrders0(); moreRow("ordMore", $("oTable"), shown.length, ordN, () => ordN += 200, rOrders) }
+function rCust() { rCust0(); moreRow("cuMore", $("cuTable"), S.customers.length, cuN, () => cuN += 200, rCust) }
+/* Data events arrive in bursts: draw at most once per 80 ms, and only the page that is on screen */
+var _rt = 0;
+function allNow() { rCart(); rReq(); const p = (document.querySelector(".page:not(.hidden)") || {}).id || ""; if (p === "p-home") rHome(); else if (p === "p-pos") { rCats(); rProducts() } else if (p === "p-customers") rCust(); else if (p === "p-products") rPTable(); else if (p === "p-orders") rOrders(); else if (p === "p-expenses") rExp(); else if (p === "p-staff") rStaff() }
+function all() { if (_rt) return; _rt = setTimeout(() => { _rt = 0; allNow() }, 80) }
+document.querySelectorAll(".nav button").forEach(b => b.addEventListener("click", () => { ordN = 200; ptN = 150; cuN = 200; allNow() }));
+/* typing in search boxes redraws once the person pauses */
+["fQ", "cuSearch"].forEach(id => { const el = $(id); let t = 0; el.addEventListener("input", e => { if (e.__d) return; e.stopImmediatePropagation(); clearTimeout(t); t = setTimeout(() => { const ev = new Event("input", { bubbles: true }); ev.__d = 1; el.dispatchEvent(ev) }, 160) }, true) });
+/* connection indicator: a sale cannot be saved without a connection */
+document.body.append(Object.assign(document.createElement("div"), { id: "netBar", className: "hidden", textContent: "⚠ Offline — reconnecting…" }));
+var _nt = 0; onValue(ref(db, ".info/connected"), sn => { NET = sn.val() === true; clearTimeout(_nt); _nt = setTimeout(() => $("netBar").classList.toggle("hidden", NET), NET ? 0 : 2500) });
+/* do not lose a sale in progress by closing the tab by mistake */
+addEventListener("beforeunload", e => { if (S.cart && S.cart.length) { e.preventDefault(); e.returnValue = "" } });
+
+/* =====================================================================
+   Staff & payroll: a full page for the team, salaries and access.
+   Salary payments are written to Expenses (category "Salaries") so profit stays honest.
+   ===================================================================== */
+NAVP.staff = "__owner";
+{ const t = document.querySelector('[data-sec="team"]'); if (t) { t.removeAttribute("data-sec"); t.classList.remove("hidden"); $("sfTeam").append(t); $("tTable").closest(".panel").classList.add("hidden"); const tb = document.querySelector('#sTabs [data-s="team"]'); if (tb) tb.classList.add("hidden") } }
+const ym = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+var sfMonth = ym(new Date());
+const sfLabel = () => { const [y, mo] = sfMonth.split("-").map(Number); return new Date(y, mo - 1, 1).toLocaleDateString(LANG === "ar" ? "ar" : "en", { month: "long", year: "numeric" }) };
+const sfCalc = x => { const pr = (S.payroll || []).filter(p => p.staff === x.k && p.month === sfMonth), sm = t => rd2(pr.filter(p => t.includes(p.type)).reduce((a, p) => a + Number(p.amount), 0)), salary = Number(x.salary) || 0, ded = sm(["deduction"]), paid = sm(["salary", "advance"]), bonus = sm(["bonus"]), due = Math.max(0, rd2(salary - ded)); return { salary, ded, paid, bonus, due, rem: Math.max(0, rd2(due - paid)), cash: rd2(paid + bonus) } };
+const SF_G = ["linear-gradient(135deg,#3b82f6,#1d4ed8)", "linear-gradient(135deg,#22c55e,#15803d)", "linear-gradient(135deg,#f59e0b,#b45309)", "linear-gradient(135deg,#8b5cf6,#6d28d9)", "linear-gradient(135deg,#ec4899,#be185d)", "linear-gradient(135deg,#06b6d4,#0e7490)"];
+const sfTypeLbl = t => ({ salary: "Salary payment", advance: "Advance", bonus: "Bonus", deduction: "Deduction (no cash)" })[t];
+const sfTypeBadge = { salary: "background:#dbeafe;color:#1d4ed8", advance: "background:#fef3c7;color:#92400e", bonus: "background:#dcfce7;color:#166534", deduction: "background:#fee2e2;color:#b91c1c" };
+function rStaff() {
+  if (!$("sfGrid")) return; const ST = [...(S.staff || [])].sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || String(a.name).localeCompare(String(b.name))), act = ST.filter(x => x.active), C = x => sfCalc(x);
+  $("sfMonth").textContent = sfLabel();
+  $("sfStats").innerHTML = [["Active staff", `${act.length} / ${ST.length}`], ["Monthly payroll", m(act.reduce((t, x) => t + (Number(x.salary) || 0), 0))], ["Paid this month", m(rd2(ST.reduce((t, x) => t + C(x).cash, 0)))], ["Still to pay", m(rd2(act.reduce((t, x) => t + C(x).rem, 0)))]].map(([a, b]) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`).join("") + '<div class="sf-note" style="grid-column:1/-1"><span>💡</span><span>Salaries you pay here are added to Expenses (category Salaries) automatically, so they reduce your profit.</span></div>';
+  $("sfGrid").innerHTML = ST.map(x => { const c = C(x), pct = c.due > 0 ? Math.min(100, Math.round(c.paid / c.due * 100)) : 0, ini = String(x.name || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase(), g = SF_G[[...String(x.name)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % SF_G.length];
+    return `<div class="sf-card${x.active ? "" : " off"}"><div class="sf-h"><div class="sf-av" style="background:${g}">${esc(ini)}</div><div><b>${esc(x.name)}</b><div class="mut">${esc(x.jobTitle || "—")}</div><div class="mut" style="font-size:12px;overflow:hidden;text-overflow:ellipsis">${esc(x.email || "")}</div></div>${x.active ? '<span class="badge" style="background:#dcfce7;color:#166534">Active</span>' : '<span class="badge" style="background:#fee2e2;color:#b91c1c">Disabled</span>'}</div>
+<div class="sf-sal"><div><small>Salary</small><b>${m(c.salary)}</b></div><div><small>Paid</small><b>${m(c.paid)}</b></div><div><small>Remaining</small><b style="color:${c.rem > 0 ? "var(--red)" : "var(--grn)"}">${m(c.rem)}</b></div></div>
+<div class="sf-bar"><i style="width:${pct}%"></i></div>${c.ded || c.bonus ? `<div class="mut" style="font-size:12px">${c.ded ? `<span>Deductions</span> − ${m(c.ded)}  ` : ""}${c.bonus ? `<span>Bonus</span> + ${m(c.bonus)}` : ""}</div>` : ""}
+<div class="sf-chips">${P.filter(k => x.perms && x.perms[k]).map(k => `<span class="badge">${PS[k]}</span>`).join("")}</div>
+<div class="sf-btns"><button class="grn" data-sa="pay" data-k="${esc(x.k)}">💵 Pay salary</button><button class="lt" data-sa="slip" data-k="${esc(x.k)}">🧾 Payslip</button><button class="lt" data-sa="edit" data-k="${esc(x.k)}">✏️ Edit</button><button class="lt" data-sa="perm" data-k="${esc(x.k)}">🔑 Access</button><button class="lt" data-sa="more" data-k="${esc(x.k)}">⋯</button></div></div>` }).join("") || '<div class="sf-empty"><div class="big">👥</div><h3>No team members yet.</h3><p class="mut">Add your first team member to start tracking salaries.</p></div>';
+  const H = (S.payroll || []).filter(p => p.month === sfMonth).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  $("sfHistN").textContent = H.length ? `${H.length} · ${sfLabel()}` : "";
+  $("sfHist").innerHTML = H.map(p => { const d = dt(p.date); return `<tr><td>${esc(d ? d.toLocaleDateString() : "—")}</td><td><b>${esc(p.staffName)}</b>${p.note ? `<div class="mut" style="font-size:11px">${esc(p.note)}</div>` : ""}</td><td><span class="badge" style="${sfTypeBadge[p.type]}">${sfTypeLbl(p.type)}</span></td><td>${esc(p.month)}</td><td><b>${p.type === "deduction" ? "− " : ""}${m(p.amount)}</b></td><td><button class="lt" data-pd="${esc(p.k)}" aria-label="Delete">✕</button></td></tr>` }).join("") || '<tr><td colspan="6" class="mut">No payments this month.</td></tr>'
+}
+const sfStaff = k => (S.staff || []).find(x => x.k === k), tClick = (a, k) => { const b = document.querySelector(`#tTable [${a}="${CSS.escape(k)}"]`); if (b) b.click() };
+$("sfPrev").onclick = () => { const [y, mo] = sfMonth.split("-").map(Number); sfMonth = ym(new Date(y, mo - 2, 1)); rStaff() };
+$("sfNext").onclick = () => { const [y, mo] = sfMonth.split("-").map(Number); sfMonth = ym(new Date(y, mo, 1)); rStaff() };
+$("sfAdd").onclick = () => { $("sfTeam").classList.toggle("hidden"); if (!$("sfTeam").classList.contains("hidden")) $("sfTeam").scrollIntoView({ behavior: "smooth", block: "start" }) };
+$("langBtn").addEventListener("click", () => { if ($("sfGrid") && !$("p-staff").classList.contains("hidden")) rStaff() });
+$("sfGrid").addEventListener("click", e => {
+  const b = e.target.closest("[data-sa]"); if (!b) return; const k = b.dataset.k, x = sfStaff(k); if (!x) return;
+  ({ pay: () => sfPay(x), slip: () => sfSlip(x), edit: () => sfEdit(x), perm: () => tClick("data-pe", k), more: () => sfMore(x) })[b.dataset.sa]()
+});
+function sfEdit(x) {
+  modal(`<h3>✏️ ${esc(x.name)}</h3><div class="fg"><div><label>Job title</label><input id="seJ" maxlength="60" value="${esc(x.jobTitle || "")}"></div><div><label>Phone (with country code)</label><input id="seH" maxlength="30" value="${esc(x.phone || "")}"></div><div><label>Monthly salary</label><input id="seS" type="number" min="0" step="any" value="${Number(x.salary) || 0}"></div></div><button class="pri full" id="seG">Save changes</button>`);
+  $("seG").onclick = async () => { const sal = Number($("seS").value); if (!(sal >= 0)) return toast("Enter a valid amount.", true); try { await update(ref(db, `${base}/staff/${x.k}`), { jobTitle: $("seJ").value.trim(), phone: $("seH").value.trim(), salary: rd2(sal) }); logA("Staff details", x.name + " · " + m(sal)); $("modal").classList.remove("open"); toast("Details saved.") } catch (z) { toast(err(z), true) } }
+}
+function sfMore(x) {
+  modal(`<h3>${esc(x.name)}</h3><button class="lt full" id="mTg">${x.active ? "⏸ Disable" : "▶ Enable"}</button><button class="lt full" id="mRs">🔄 Reset password</button><button class="red full" id="mRm">🗑 Remove</button>`);
+  $("mTg").onclick = () => { $("modal").classList.remove("open"); tClick("data-pt", x.k) }; $("mRs").onclick = () => { $("modal").classList.remove("open"); tClick("data-pr", x.k) }; $("mRm").onclick = () => { $("modal").classList.remove("open"); tClick("data-px", x.k) }
+}
+function sfPay(x) {
+  const c = sfCalc(x), R = (a, b) => `<div class="row"><span class="mut">${a}</span><b>${b}</b></div>`;
+  modal(`<h2>💵 ${esc(x.name)}</h2><p class="mut">${esc(sfLabel())}</p>${R("Salary", m(c.salary))}${R("Deductions", "− " + m(c.ded))}${R("Paid", m(c.paid))}${R("Remaining", m(c.rem))}<label>Type</label><select id="pyT"><option value="salary">Salary payment</option><option value="advance">Advance</option><option value="bonus">Bonus</option><option value="deduction">Deduction (no cash)</option></select><label>Amount</label><input id="pyA" type="number" min=".01" step="any" value="${c.rem || ""}"><label>Note (optional)</label><input id="pyN" maxlength="200"><p class="mut" id="pyH">Recorded in Expenses (Salaries).</p><button class="grn full" id="pyGo">Save</button>`);
+  $("pyT").onchange = () => { const t = $("pyT").value; $("pyA").value = t === "salary" ? c.rem || "" : ""; $("pyH").textContent = t === "deduction" ? "No cash is paid: it reduces the salary due." : "Recorded in Expenses (Salaries)."; $("pyH").dataset.t = "" };
+  $("pyGo").onclick = async () => {
+    const t = $("pyT").value, a = rd2(Number($("pyA").value)); if (!(a > 0)) return toast("Enter a valid amount.", true);
+    if (t === "salary" && a > c.rem + .005 && !cf("The amount exceeds the remaining salary. Continue?")) return;
+    const u = {}, now = new Date().toISOString(), note = $("pyN").value.trim(), lb = { salary: LANG === "ar" ? "راتب" : "Salary", advance: LANG === "ar" ? "سلفة" : "Advance", bonus: LANG === "ar" ? "مكافأة" : "Bonus" }; let ek = "";
+    if (t !== "deduction") { ek = push(ref(db, base + "/expenses")).key; u[`${base}/expenses/${ek}`] = { category: "Salaries", title: `${lb[t]} — ${x.name} (${sfMonth})`.slice(0, 120), amount: a, date: now } }
+    u[`${base}/payroll/${push(ref(db, base + "/payroll")).key}`] = { staff: x.k, staffName: x.name, month: sfMonth, type: t, amount: a, date: now, by: "Owner", ...(note ? { note } : {}), ...(ek ? { exp: ek } : {}) }; $("pyGo").disabled = true;
+    try { await update(ref(db), u); logA("Payroll", `${x.name} · ${t} · ${m(a)}`); $("modal").classList.remove("open"); toast("Payment saved.") } catch (z) { $("pyGo").disabled = false; toast(err(z), true) }
+  }
+}
+$("sfHist").addEventListener("click", async e => {
+  const b = e.target.closest("[data-pd]"); if (!b) return; const p = (S.payroll || []).find(x => x.k === b.dataset.pd); if (!p || !cf("Delete this payment? Its expense entry will be removed too.")) return;
+  const u = { [`${base}/payroll/${p.k}`]: null }; if (p.exp) u[`${base}/expenses/${p.exp}`] = null;
+  try { await update(ref(db), u); logA("Payroll deleted", p.staffName + " · " + m(p.amount)) } catch (z) { toast(err(z), true) }
+});
+$("sfCsv").onclick = () => { const q = v => `"${String(v).replace(/"/g, '""').replace(/^([=+\-@])/, "'$1")}"`, t = "\ufeff" + [["Date", "Employee", "Type", "Month", "Amount", "Note"], ...[...(S.payroll || [])].sort((a, b) => String(a.date).localeCompare(String(b.date))).map(p => [String(p.date).slice(0, 10), p.staffName, p.type, p.month, p.amount, p.note || ""])].map(l => l.map(q).join(",")).join("\n"), a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t], { type: "text/csv;charset=utf-8" })); a.download = "payroll.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000) };
+function sfSlip(x) {
+  const c = sfCalc(x), L = (a, b) => `<div class="s"><span>${a}</span><span>${b}</span></div>`, ar = LANG === "ar", mt = sfLabel(),
+    body = `<div class="inv"><div class="hd"><h2>${esc(S.set.name)}</h2></div><div class="ti"><b>PAYSLIP</b><div>${esc(mt)}</div></div><div class="mt">${L("Employee", esc(x.name))}${x.jobTitle ? L("Job title", esc(x.jobTitle)) : ""}</div>${L("Base salary", m(c.salary))}${c.ded ? L("Deductions", "− " + m(c.ded)) : ""}${c.bonus ? L("Bonus", "+ " + m(c.bonus)) : ""}${L("Paid", m(c.paid))}<div class="s g"><span>Net paid</span><span>${m(c.cash)}</span></div>${L("Remaining", m(c.rem))}<div class="ft"><div style="margin-top:22px">${ar ? "توقيع الموظف" : "Employee signature"}: ____________</div><div style="margin-top:14px">${ar ? "توقيع المدير" : "Manager signature"}: ____________</div></div></div>`;
+  modal(`<h2>🧾 ${esc(x.name)}</h2>${body}<button class="pri full" id="slP">🖨 Print</button><button class="grn full" id="slW">💬 Send by WhatsApp</button>`);
+  $("slP").onclick = () => { const w = window.open("", "_blank", "width=720,height=900"); if (!w) return toast("Allow pop-ups to print.", true); wr(w, `<html><head><title>Payslip</title><style>${INV_CSS}${paperCSS()}</style></head><body>${body}</body></html>`); w.document.close() };
+  $("slW").onclick = () => { const txt = [`*${S.set.name}* — ${ar ? "قسيمة راتب" : "Payslip"} ${mt}`, `${esc(x.name)}`, `${ar ? "الراتب الأساسي" : "Base salary"}: ${m(c.salary)}`, c.ded ? `${ar ? "الخصومات" : "Deductions"}: − ${m(c.ded)}` : "", c.bonus ? `${ar ? "مكافأة" : "Bonus"}: + ${m(c.bonus)}` : "", `*${ar ? "صافي المدفوع" : "Net paid"}: ${m(c.cash)}*`, `${ar ? "المتبقي" : "Remaining"}: ${m(c.rem)}`].filter(Boolean).join("\n"); window.open(`https://wa.me/${String(x.phone || "").replace(/\D/g, "")}?text=${encodeURIComponent(txt)}`, "_blank", "noopener") }
 }
